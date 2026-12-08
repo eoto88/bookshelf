@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, copyFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import type { Book } from '../src/app/models/book.ts';
+import { type Book, MAX_RATING, MIN_RATING, type Reading, READING_STATUSES } from '../src/app/models/book.ts';
 import { ApiError } from './errors.ts';
 
 export type { Book };
@@ -125,6 +125,7 @@ export function normalize(input: unknown): Book {
   if (raw['history'] !== undefined && (!Array.isArray(raw['history']) || !raw['history'].every(isLoan))) {
     throw new ApiError(400, 'invalidField', { field: 'history' });
   }
+  const reading = raw['reading'] === undefined || raw['reading'] === null ? undefined : normalizeReading(raw['reading']);
   const id = typeof raw['id'] === 'string' && raw['id'].trim() ? raw['id'].trim().slice(0, 100) : randomUUID();
 
   // Rebuild the object field by field so unknown properties never reach the file.
@@ -142,7 +143,32 @@ export function normalize(input: unknown): Book {
   if (typeof raw['year'] === 'number') book.year = raw['year'];
   if (typeof raw['coverWidth'] === 'number' && raw['coverUrl']) book.coverWidth = raw['coverWidth'];
   if (raw['loan']) book.loan = raw['loan'] as Book['loan'];
+  if (reading) book.reading = reading;
   return book;
+}
+
+/** Checks the reading part of a book; returns undefined when nothing is filled in. */
+function normalizeReading(value: unknown): Reading | undefined {
+  const invalid = (field: string) => new ApiError(400, 'invalidField', { field: `reading.${field}` });
+  if (typeof value !== 'object' || Array.isArray(value)) throw new ApiError(400, 'invalidField', { field: 'reading' });
+  const raw = value as Record<string, unknown>;
+  const reading: Reading = {};
+  if (raw['status'] !== undefined && raw['status'] !== null) {
+    if (!READING_STATUSES.includes(raw['status'] as never)) throw invalid('status');
+    reading.status = raw['status'] as Reading['status'];
+  }
+  for (const key of ['startedOn', 'finishedOn'] as const) {
+    const date = raw[key];
+    if (date === undefined || date === null || date === '') continue;
+    if (typeof date !== 'string' || Number.isNaN(Date.parse(date))) throw invalid(key);
+    reading[key] = date;
+  }
+  if (raw['rating'] !== undefined && raw['rating'] !== null) {
+    const rating = raw['rating'];
+    if (!Number.isInteger(rating) || (rating as number) < MIN_RATING || (rating as number) > MAX_RATING) throw invalid('rating');
+    reading.rating = rating as number;
+  }
+  return Object.keys(reading).length ? reading : undefined;
 }
 
 function isLoan(value: unknown): boolean {

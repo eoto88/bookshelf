@@ -5,7 +5,7 @@ FROM node:26-alpine AS api
 WORKDIR /app
 ENV NODE_ENV=production PORT=3000 HOST=0.0.0.0 DATA_FILE=/app/data/books.json
 COPY server/ ./server/
-# Only types are imported from here; kept so the sources match the repository.
+# Models shared with the app (types, reading statuses and rating bounds).
 COPY src/app/models/book.ts src/app/models/api-error.ts ./src/app/models/
 RUN mkdir -p /app/data && chown node:node /app/data
 USER node

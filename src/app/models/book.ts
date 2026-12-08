@@ -10,6 +10,21 @@ export interface PastLoan extends Loan {
   returnedOn: string; // ISO date
 }
 
+/** Where the owner is with a book. A book without a status has simply not been sorted yet. */
+export const READING_STATUSES = ['to-read', 'reading', 'read'] as const;
+export type ReadingStatus = (typeof READING_STATUSES)[number];
+
+export const MIN_RATING = 1;
+export const MAX_RATING = 5;
+
+export interface Reading {
+  status?: ReadingStatus;
+  startedOn?: string; // ISO date
+  finishedOn?: string; // ISO date
+  /** Whole number from MIN_RATING to MAX_RATING. */
+  rating?: number;
+}
+
 export interface Book {
   id: string;
   title: string;
@@ -28,6 +43,7 @@ export interface Book {
   addedOn: string;
   loan?: Loan;
   history: PastLoan[];
+  reading?: Reading;
 }
 
 export type BookDraft = Omit<Book, 'id' | 'addedOn' | 'loan' | 'history'>;

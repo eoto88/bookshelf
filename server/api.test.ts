@@ -113,6 +113,23 @@ describe('API /api/books', () => {
     await call('DELETE', '/api/books/dup');
   });
 
+  it('keeps the reading status, dates and rating, and rejects invalid ones', async () => {
+    const reading = { status: 'read', startedOn: '2026-01-02', finishedOn: '2026-02-03', rating: 4 };
+    const created = await call('POST', '/api/books', { id: 'lu', title: 'Lu', reading: { ...reading, extra: 'ignoré' } });
+    assert.equal(created.status, 201);
+    assert.deepEqual(created.body.reading, reading);
+    assert.deepEqual((await onDisk()).find((b: { id: string }) => b.id === 'lu').reading, reading);
+
+    const cleared = await call('PUT', '/api/books/lu', { ...created.body, reading: { status: null, rating: null } });
+    assert.equal(cleared.body.reading, undefined); // nothing left: the book is back to "not set"
+
+    for (const bad of [{ status: 'fini' }, { rating: 6 }, { rating: 3.5 }, { finishedOn: 'hier' }, 'read']) {
+      assert.equal((await call('POST', '/api/books', { title: 'X', reading: bad })).status, 400, JSON.stringify(bad));
+    }
+    assert.deepEqual((await call('POST', '/api/books', { title: 'X', reading: { rating: 0 } })).body.params, { field: 'reading.rating' });
+    await call('DELETE', '/api/books/lu');
+  });
+
   it('describes errors with a code the app can translate', async () => {
     assert.deepEqual((await call('POST', '/api/books', { title: 'X', year: 'deux mille' })).body, {
       error: 'Invalid field "year"',
