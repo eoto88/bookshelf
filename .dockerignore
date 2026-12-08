@@ -1,0 +1,10 @@
+node_modules
+dist
+data
+.angular
+.vscode
+imports
+*.md
+Dockerfile
+docker-compose.yml
+.env

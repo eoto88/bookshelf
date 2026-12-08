@@ -1,0 +1,7 @@
+[
+  { "title": "Le Petit Prince", "author": "Antoine de Saint-Exupéry", "genre": "Jeunesse", "year": 1943, "location": "Tablette du haut" },
+  { "title": "L'Étranger", "author": "Albert Camus", "genre": "Roman", "year": 1942, "location": "Tablette du haut" },
+  { "title": "Vingt mille lieues sous les mers", "author": "Jules Verne", "genre": "Aventure", "year": 1870, "location": "Deuxième tablette" },
+  { "title": "Les Misérables", "author": "Victor Hugo", "genre": "Roman", "location": "Deuxième tablette", "notes": "2 exemplaires" },
+  { "title": "Maria Chapdelaine", "author": "Louis Hémon", "genre": "Roman", "year": 1913, "location": "Troisième tablette" }
+]

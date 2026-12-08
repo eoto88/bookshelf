@@ -1,0 +1,45 @@
+export interface Loan {
+  friend: string;
+  contact?: string;
+  borrowedOn: string; // ISO date
+  dueDate?: string; // ISO date
+  notes?: string;
+}
+
+export interface PastLoan extends Loan {
+  returnedOn: string; // ISO date
+}
+
+export interface Book {
+  id: string;
+  title: string;
+  author: string;
+  isbn?: string;
+  publisher?: string;
+  coverUrl?: string;
+  /** Where a cover saved on the server was downloaded from. */
+  coverSource?: string;
+  genre?: string;
+  year?: number;
+  location?: string; // e.g. "Shelf 3, row B"
+  notes?: string;
+  addedOn: string;
+  loan?: Loan;
+  history: PastLoan[];
+}
+
+export type BookDraft = Omit<Book, 'id' | 'addedOn' | 'loan' | 'history'>;
+
+export function isOverdue(book: Book, today = new Date()): boolean {
+  if (!book.loan?.dueDate) return false;
+  const due = new Date(book.loan.dueDate);
+  due.setHours(23, 59, 59, 999);
+  return due < today;
+}
+
+/** Unique id that also works outside secure contexts (plain http on the LAN), where crypto.randomUUID is unavailable. */
+export function newId(): string {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}

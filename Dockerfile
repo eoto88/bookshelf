@@ -1,0 +1,31 @@
+# syntax=docker/dockerfile:1
+
+# ── API: Node.js runs the TypeScript sources directly, no dependencies needed ──
+FROM node:26-alpine AS api
+WORKDIR /app
+ENV NODE_ENV=production PORT=3000 HOST=0.0.0.0 DATA_FILE=/app/data/books.json
+COPY server/ ./server/
+# Only types are imported from here; kept so the sources match the repository.
+COPY src/app/models/book.ts ./src/app/models/book.ts
+RUN mkdir -p /app/data && chown node:node /app/data
+USER node
+EXPOSE 3000
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s \
+  CMD node -e "fetch('http://127.0.0.1:3000/api/books').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+CMD ["node", "server/main.ts"]
+
+# ── Frontend build ──
+FROM node:26-alpine AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY angular.json tsconfig*.json ./
+COPY public/ ./public/
+COPY src/ ./src/
+RUN npx ng build
+
+# ── Frontend: nginx serves the app and forwards /api to the API container ──
+FROM nginx:1.29-alpine AS frontend
+COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/dist/bookshelf/browser /usr/share/nginx/html
+EXPOSE 80

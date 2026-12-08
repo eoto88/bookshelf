@@ -1,0 +1,83 @@
+// Wood bookshelf theme, built on Angular Material 3.
+// Palettes come from _theme-colors.scss (generated from #8B5A2B oak brown and #3B6B4F library green).
+@use '@angular/material' as mat;
+@use './theme-colors' as wood;
+
+:root {
+  // Shared wood & brass tokens. light-dark() picks oak in light mode, walnut in dark mode.
+  --wall: light-dark(#e8d9bf, #1b1410);
+  --wall-stripe: light-dark(rgba(120, 78, 36, 0.06), rgba(255, 214, 170, 0.025));
+  --wood-light: light-dark(#b98252, #7a5032);
+  --wood-mid: light-dark(#93603a, #5a3820);
+  --wood-dark: light-dark(#6b4224, #3a2313);
+  --wood-edge: light-dark(#d39f6c, #946344);
+  --interior: #24160d;
+  --interior-deep: #1a0f08;
+  --cream: #f3e4c6;
+  --brass-1: #e7c983;
+  --brass-2: #b48a3c;
+  --brass-3: #8a6524;
+  --brass-ink: #3b2a0f;
+  font-variant-numeric: lining-nums;
+  --serif: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+
+  // Fine vertical wood grain, reused on every wooden surface.
+  --grain:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 7px),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.09) 0 2px, transparent 2px 17px),
+    repeating-linear-gradient(88deg, transparent 0 40px, rgba(0, 0, 0, 0.06) 40px 43px, transparent 43px 91px);
+}
+
+html {
+  @include mat.theme(
+    (
+      color: (
+        primary: wood.$primary-palette,
+        tertiary: wood.$tertiary-palette,
+      ),
+      typography: (
+        plain-family: Roboto,
+        brand-family: 'Cormorant Garamond',
+        bold-weight: 700,
+        medium-weight: 600,
+        regular-weight: 400,
+      ),
+      density: 0,
+    )
+  );
+
+  // Dialogs look like sheets of old paper.
+  @include mat.dialog-overrides(
+    (
+      container-color: light-dark(#f7eedb, #2a2019),
+      container-shape: 6px,
+      subhead-font: var(--serif),
+      subhead-size: 1.75rem,
+      subhead-weight: 700,
+    )
+  );
+  @include mat.menu-overrides((container-color: light-dark(#f7eedb, #2a2019)));
+}
+
+body {
+  // Follow the device's light / dark preference.
+  color-scheme: light dark;
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-body-medium);
+  margin: 0;
+  min-height: 100dvh;
+
+  // Striped library wallpaper.
+  background-color: var(--wall);
+  background-image:
+    radial-gradient(ellipse at 50% -10%, light-dark(rgba(255, 236, 200, 0.7), rgba(255, 190, 120, 0.06)), transparent 60%),
+    repeating-linear-gradient(90deg, var(--wall-stripe) 0 28px, transparent 28px 56px);
+}
+
+// Paper texture inside dialogs.
+.mat-mdc-dialog-surface {
+  background-image:
+    radial-gradient(ellipse at 20% 0%, light-dark(rgba(255, 255, 255, 0.6), rgba(255, 220, 170, 0.04)), transparent 55%),
+    radial-gradient(ellipse at 100% 100%, light-dark(rgba(150, 100, 40, 0.12), rgba(0, 0, 0, 0.25)), transparent 60%);
+  border: 1px solid light-dark(rgba(120, 80, 40, 0.25), rgba(255, 220, 170, 0.08));
+}

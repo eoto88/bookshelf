@@ -1,0 +1,207 @@
+:host { display: block; font-variant-numeric: lining-nums; } // Cormorant's old-style '1' reads like 'I'
+
+// ── Crown moulding (toolbar) ────────────────────────────────────────────────
+.toolbar {
+  position: sticky; top: 0; z-index: 100; gap: 12px;
+  color-scheme: dark;
+  color: var(--cream);
+  background:
+    var(--grain),
+    linear-gradient(180deg, #5a3519 0%, #3d2311 55%, #2e1a0d 100%);
+  border-bottom: 3px solid var(--brass-2);
+  box-shadow: 0 1px 0 var(--brass-1) inset, 0 4px 14px rgba(0, 0, 0, 0.45);
+  mat-icon { color: var(--brass-1); }
+}
+.brand {
+  font-family: var(--serif); font-size: 1.75rem; font-weight: 700; letter-spacing: 0.02em;
+  text-shadow: 0 1px 0 #000, 0 0 12px rgba(231, 201, 131, 0.25);
+}
+.spacer { flex: 1; }
+.toolbar .offline mat-icon { color: #ffb4a8; }
+
+main { max-width: 1200px; margin: 0 auto; padding: 28px 16px 40px; }
+
+// ── Brass plaques (stats) ───────────────────────────────────────────────────
+.stats {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; margin-bottom: 24px;
+}
+.plaque {
+  all: unset; box-sizing: border-box; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; padding: 12px 16px 10px;
+  border-radius: 6px;
+  color: var(--brass-ink);
+  background:
+    // screws in the four corners
+    radial-gradient(circle at 9px 9px, var(--brass-3) 0 2.5px, transparent 3px),
+    radial-gradient(circle at calc(100% - 9px) 9px, var(--brass-3) 0 2.5px, transparent 3px),
+    radial-gradient(circle at 9px calc(100% - 9px), var(--brass-3) 0 2.5px, transparent 3px),
+    radial-gradient(circle at calc(100% - 9px) calc(100% - 9px), var(--brass-3) 0 2.5px, transparent 3px),
+    // brushed metal
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.07) 0 1px, transparent 1px 3px),
+    linear-gradient(135deg, var(--brass-1) 0%, var(--brass-2) 45%, #e9cd8c 55%, var(--brass-3) 100%);
+  border: 1px solid #6b4f1d;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.25),
+    0 3px 8px rgba(0, 0, 0, 0.35);
+  transition: transform 0.15s, box-shadow 0.15s;
+
+  .value { font-family: var(--serif); font-size: 2.4rem; font-weight: 700; line-height: 1; }
+  .label { font-family: var(--serif); font-size: 1.05rem; font-weight: 600; font-style: italic; }
+  .value, .label { text-shadow: 0 1px 0 rgba(255, 244, 210, 0.65), 0 -1px 0 rgba(0, 0, 0, 0.25); } // engraved
+
+  &:hover { transform: translateY(-1px); }
+  &:focus-visible { outline: 3px solid var(--mat-sys-primary); outline-offset: 2px; }
+  &.active {
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.3);
+    transform: translateY(1px);
+  }
+  &.alert .value { color: #8b1a1a; }
+}
+
+// ── Search & filters, sitting on the wall ───────────────────────────────────
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 20px; }
+.search {
+  flex: 1 1 280px;
+  --mat-form-field-outlined-outline-color: light-dark(rgba(90, 56, 32, 0.55), rgba(243, 228, 198, 0.3));
+}
+mat-button-toggle-group {
+  background: light-dark(rgba(255, 250, 240, 0.6), rgba(0, 0, 0, 0.2));
+}
+
+// ── The bookcase ────────────────────────────────────────────────────────────
+// Wooden frame around a dark interior. Everything inside uses Material's dark scheme.
+.bookcase {
+  padding: 16px 16px 20px;
+  border-radius: 4px;
+  background:
+    var(--grain),
+    linear-gradient(90deg, var(--wood-dark), var(--wood-mid) 12%, var(--wood-light) 50%, var(--wood-mid) 88%, var(--wood-dark));
+  box-shadow:
+    inset 0 2px 0 var(--wood-edge),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.35),
+    0 14px 30px rgba(40, 20, 5, 0.45);
+}
+
+.table-wrap {
+  color-scheme: dark;
+  overflow-x: auto; overflow-y: hidden;
+  border-radius: 2px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(255, 196, 120, 0.1), transparent 55%), // warm lamp glow
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.18) 0 1px, transparent 1px 11px), // back panel boards
+    linear-gradient(180deg, var(--interior), var(--interior-deep));
+  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.55), inset 0 8px 18px rgba(0, 0, 0, 0.6);
+
+  --mat-table-background-color: transparent;
+  --mat-paginator-container-background-color: transparent;
+  --mat-table-row-item-label-text-color: var(--cream);
+}
+
+table { width: 100%; min-width: 800px; }
+
+// Top board of the bookcase, carrying the column headings.
+th.mat-mdc-header-cell {
+  font-family: var(--serif); font-size: 1.1rem; font-weight: 700; letter-spacing: 0.03em;
+  color: var(--cream);
+  border-bottom: 0;
+  background:
+    linear-gradient(180deg, transparent calc(100% - 4px), rgba(0, 0, 0, 0.6) 100%),
+    var(--grain),
+    linear-gradient(180deg, #6a4122, #4a2c16);
+  text-shadow: 0 1px 0 #000;
+}
+
+// Each row is a shelf: the book stands on a plank, with the shadow of the plank above.
+$plank: 12px;
+td.mat-mdc-cell {
+  border-bottom: 0;
+  padding-top: 18px;
+  padding-bottom: $plank + 10px;
+}
+// Drawn on the whole row (not per cell) so the plank has no seams between columns.
+tr.mat-mdc-row, tr.mat-row {
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.5), transparent) top / 100% 14px no-repeat,
+    linear-gradient(180deg,
+      #d9a56f 0 2px,           // lit front edge
+      #a8713f 2px 6px,
+      #7d4e28 6px 10px,
+      #3a2212 10px $plank) bottom / 100% $plank no-repeat;
+}
+tr.mat-mdc-row:hover { background-color: rgba(255, 200, 130, 0.05); }
+
+// Book spine standing on the shelf.
+.title-cell { position: relative; padding-left: 52px !important; }
+.spine {
+  position: absolute; left: 18px; bottom: $plank;
+  width: 18px; height: calc(var(--spine-height, 90%) - #{$plank} - 6px);
+  border-radius: 2px 2px 0 0;
+  background:
+    // gilt bands
+    linear-gradient(180deg,
+      transparent 9%, #d8b46a 9% 12%, transparent 12% 15%, #d8b46a 15% 17%, transparent 17%
+      83%, #d8b46a 83% 85%, transparent 85% 88%, #d8b46a 88% 91%, transparent 91%),
+    // rounded leather
+    linear-gradient(90deg, rgba(0, 0, 0, 0.45), rgba(255, 255, 255, 0.18) 35%, rgba(0, 0, 0, 0.05) 60%, rgba(0, 0, 0, 0.5)),
+    var(--spine-color);
+  box-shadow: 3px 0 4px rgba(0, 0, 0, 0.55), -1px 0 0 rgba(0, 0, 0, 0.4);
+
+  // Lent books leave an empty slot with a little dust outline.
+  &.missing {
+    background: rgba(0, 0, 0, 0.25);
+    border: 1px dashed rgba(243, 228, 198, 0.25);
+    border-bottom: 0;
+    box-shadow: none;
+  }
+}
+
+.link {
+  all: unset; cursor: pointer;
+  font-family: var(--serif); font-size: 1.2rem; font-weight: 700; line-height: 1.2;
+  color: var(--cream);
+  &:hover, &:focus-visible { color: var(--brass-1); text-decoration: underline; text-decoration-thickness: 1px; }
+}
+.muted { color: rgba(243, 228, 198, 0.6); }
+.sub { font: var(--mat-sys-body-small); color: rgba(243, 228, 198, 0.65); margin-top: 2px; }
+.available { color: #a9cfb2; font-style: italic; font-family: var(--serif); font-size: 1.05rem; }
+.actions { text-align: right; white-space: nowrap; button { vertical-align: middle; } }
+.empty { padding: 40px; text-align: center; color: rgba(243, 228, 198, 0.7); font-family: var(--serif); font-size: 1.2rem; font-style: italic; }
+
+.actions .mat-mdc-outlined-button {
+  --mat-button-outlined-label-text-color: var(--brass-1);
+  --mat-button-outlined-outline-color: rgba(231, 201, 131, 0.5);
+}
+.actions .mat-mdc-icon-button { color: var(--cream); }
+
+mat-chip.lent {
+  --mat-chip-elevated-container-color: #4a3a22;
+  --mat-chip-label-text-color: var(--cream);
+  --mat-chip-with-avatar-avatar-color: var(--brass-1);
+}
+mat-chip.overdue {
+  --mat-chip-elevated-container-color: #6e1a17;
+  --mat-chip-label-text-color: #ffdad4;
+  --mat-chip-with-avatar-avatar-color: #ffdad4;
+}
+
+mat-paginator { color: rgba(243, 228, 198, 0.8); }
+
+// ── Phone layout ────────────────────────────────────────────────────────────
+main.compact {
+  padding: 16px 12px 28px;
+  .stats { grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 16px; }
+  .plaque { padding: 8px 10px; .value { font-size: 1.9rem; } }
+  mat-button-toggle-group { width: 100%; mat-button-toggle { flex: 1; } }
+  .controls > button { width: 100%; }
+  .bookcase { padding: 8px 8px 12px; }
+  .table-wrap { overflow: clip; } // no nested scroll container on phones
+  table { min-width: 0; }
+  td.mat-mdc-cell, th.mat-mdc-header-cell { padding-left: 6px; padding-right: 6px; }
+  .title-cell { padding-left: 34px !important; }
+  .spine { left: 10px; width: 14px; }
+  .link { font-size: 1.1rem; }
+  mat-chip { max-width: 110px; }
+}
+
+.cover-progress { font-variant-numeric: tabular-nums lining-nums; }

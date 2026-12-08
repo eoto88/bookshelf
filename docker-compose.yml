@@ -1,0 +1,21 @@
+services:
+  api:
+    build:
+      context: .
+      target: api
+    restart: unless-stopped
+    # Runs as your user so data/books.json stays yours on the host (values come from .env).
+    user: "${DATA_UID:-1000}:${DATA_GID:-1000}"
+    volumes:
+      - ./data:/app/data
+
+  frontend:
+    build:
+      context: .
+      target: frontend
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${PORT:-8080}:80"

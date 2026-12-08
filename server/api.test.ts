@@ -1,0 +1,172 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, describe, it } from 'node:test';
+import { createHandler } from './app.ts';
+import { CoverStore } from './covers.ts';
+import { BookDb } from './db.ts';
+
+const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 9, 9]);
+
+/** Stand-in for the internet: URL → response. Unknown URLs fail like an unreachable host. */
+const web: Record<string, () => Response> = {
+  'https://covers.openlibrary.org/b/id/1-M.jpg': () => new Response(null, { status: 302, headers: { location: 'https://archive.org/download/1-M.jpg' } }),
+  'https://archive.org/download/1-M.jpg': () => new Response(JPEG, { headers: { 'content-type': 'image/jpeg' } }),
+  'https://books.google.com/books/content?id=2': () => new Response(PNG),
+  'https://books.google.com/books/content?id=html': () => new Response('<html>oups</html>'),
+  'https://books.google.com/books/content?id=evil': () => new Response(null, { status: 302, headers: { location: 'http://192.168.1.1/admin' } }),
+};
+const fakeFetch = (async (url: URL) => {
+  const reply = web[url.href];
+  if (!reply) throw new TypeError('fetch failed');
+  return reply();
+}) as unknown as typeof fetch;
+
+describe('API /api/books', () => {
+  let dir: string;
+  let file: string;
+  let server: Server;
+  let base: string;
+
+  const call = async (method: string, path: string, body?: unknown) => {
+    const res = await fetch(base + path, {
+      method,
+      headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const text = await res.text();
+    return { status: res.status, body: text ? JSON.parse(text) : undefined };
+  };
+  const onDisk = async () => JSON.parse(await readFile(file, 'utf8'));
+
+  before(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'bookshelf-'));
+    file = join(dir, 'books.json');
+    server = createServer(createHandler(await BookDb.open(file), await CoverStore.open(join(dir, 'covers'), { fetch: fakeFetch })));
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  });
+  after(async () => {
+    server.close();
+    await rm(dir, { recursive: true });
+  });
+
+  it('starts with an empty file', async () => {
+    assert.deepEqual(await call('GET', '/api/books'), { status: 200, body: [] });
+    assert.deepEqual(await onDisk(), []);
+  });
+
+  it('creates, reads, replaces and deletes a book, saving each step to the file', async () => {
+    const created = await call('POST', '/api/books', { id: 'b1', title: ' Le Vide ', author: 'Patrick Senécal', extra: 'ignoré' });
+    assert.equal(created.status, 201);
+    assert.equal(created.body.title, 'Le Vide');
+    assert.equal(created.body.extra, undefined);
+    assert.deepEqual(created.body.history, []);
+    assert.equal((await onDisk())[0].id, 'b1');
+
+    assert.equal((await call('GET', '/api/books/b1')).body.author, 'Patrick Senécal');
+
+    const loan = { friend: 'Alex', borrowedOn: '2026-12-01T00:00:00.000Z' };
+    const replaced = await call('PUT', '/api/books/b1', { ...created.body, loan });
+    assert.equal(replaced.status, 200);
+    assert.deepEqual((await onDisk())[0].loan, loan);
+
+    assert.equal((await call('DELETE', '/api/books/b1')).status, 204);
+    assert.deepEqual(await onDisk(), []);
+    assert.equal((await call('GET', '/api/books/b1')).status, 404);
+  });
+
+  it('rejects invalid books and duplicate ids', async () => {
+    assert.equal((await call('POST', '/api/books', { author: 'Sans titre' })).status, 400);
+    assert.equal((await call('POST', '/api/books', { title: 'X', year: 'deux mille' })).status, 400);
+    assert.equal((await call('POST', '/api/books', { title: 'X', loan: { friend: '' } })).status, 400);
+    assert.equal((await call('PUT', '/api/books/nope', { title: 'X' })).status, 404);
+    await call('POST', '/api/books', { id: 'dup', title: 'Un' });
+    assert.equal((await call('POST', '/api/books', { id: 'dup', title: 'Deux' })).status, 409);
+    await call('DELETE', '/api/books/dup');
+  });
+
+  it('imports a list, skipping books already on the shelf', async () => {
+    await call('POST', '/api/books', { title: 'Dune', author: 'Frank Herbert' });
+    const result = await call('POST', '/api/books/import', [
+      { title: 'dune ', author: 'frank herbert' },
+      { title: 'Fondation', author: 'Isaac Asimov' },
+      { title: 'Fondation', author: 'Isaac Asimov' },
+    ]);
+    assert.equal(result.status, 200);
+    assert.equal(result.body.added.length, 1);
+    assert.equal(result.body.skipped, 2);
+    assert.equal((await onDisk()).length, 2);
+  });
+
+  it('answers unknown routes and methods properly', async () => {
+    assert.equal((await call('GET', '/api/authors')).status, 404);
+    assert.equal((await call('PATCH', '/api/books')).status, 405);
+    const res = await fetch(base + '/api/books', { method: 'POST', body: '{"title":"x"}' });
+    assert.equal(res.status, 415);
+  });
+
+  it('survives many writes at the same time', async () => {
+    await Promise.all(Array.from({ length: 30 }, (_, i) => call('POST', '/api/books', { title: `Tome ${i}` })));
+    assert.equal((await onDisk()).length, (await call('GET', '/api/books')).body.length);
+  });
+
+  describe('covers', () => {
+    const coverFiles = () => readdir(join(dir, 'covers'));
+
+    it('downloads a cover through redirects, keeps it on the server and serves it', async () => {
+      const book = (await call('POST', '/api/books', { title: 'Avec couverture' })).body;
+      const res = await call('PUT', `/api/books/${book.id}/cover`, { url: 'https://covers.openlibrary.org/b/id/1-M.jpg' });
+      assert.equal(res.status, 200);
+      assert.match(res.body.coverUrl, /^\/api\/covers\/[\w-]+\.jpg$/);
+      assert.equal(res.body.coverSource, 'https://covers.openlibrary.org/b/id/1-M.jpg');
+      assert.equal((await onDisk()).find((b: { id: string }) => b.id === book.id).coverUrl, res.body.coverUrl);
+
+      const image = await fetch(base + res.body.coverUrl);
+      assert.equal(image.headers.get('content-type'), 'image/jpeg');
+      assert.deepEqual(new Uint8Array(await image.arrayBuffer()), JPEG);
+    });
+
+    it('replaces the old file with a new cover and deletes it with the book', async () => {
+      const book = (await call('POST', '/api/books', { title: 'Deux couvertures' })).body;
+      const first = (await call('PUT', `/api/books/${book.id}/cover`, { url: 'https://covers.openlibrary.org/b/id/1-M.jpg' })).body;
+      const second = (await call('PUT', `/api/books/${book.id}/cover`, { url: 'https://books.google.com/books/content?id=2' })).body;
+      assert.match(second.coverUrl, /\.png$/);
+      assert.equal((await fetch(base + first.coverUrl)).status, 404);
+      const before = (await coverFiles()).length;
+      await call('DELETE', `/api/books/${book.id}`);
+      assert.equal((await coverFiles()).length, before - 1);
+    });
+
+    it('keeps the saved cover when a stale device sends back the original address', async () => {
+      const book = (await call('POST', '/api/books', { title: 'Appareil en retard' })).body;
+      const saved = (await call('PUT', `/api/books/${book.id}/cover`, { url: 'https://covers.openlibrary.org/b/id/1-M.jpg' })).body;
+      const stale = { ...book, coverUrl: 'https://covers.openlibrary.org/b/id/1-M.jpg', notes: 'modifié ailleurs' };
+      const res = (await call('PUT', `/api/books/${book.id}`, stale)).body;
+      assert.equal(res.coverUrl, saved.coverUrl);
+      assert.equal(res.notes, 'modifié ailleurs');
+      assert.equal((await fetch(base + saved.coverUrl)).status, 200);
+    });
+
+    it('refuses other sites, redirects to them, and files that are not images', async () => {
+      const book = (await call('POST', '/api/books', { title: 'Refus' })).body;
+      const put = (url: string) => call('PUT', `/api/books/${book.id}/cover`, { url });
+      assert.equal((await put('http://192.168.1.1/cover.jpg')).status, 400);
+      assert.equal((await put('file:///etc/passwd')).status, 400);
+      assert.equal((await put('https://books.google.com/books/content?id=evil')).status, 400);
+      assert.equal((await put('https://books.google.com/books/content?id=html')).status, 422);
+      assert.equal((await put('https://books.google.com/books/content?id=absent')).status, 502);
+      assert.equal((await call('PUT', '/api/books/nope/cover', { url: 'https://books.google.com/books/content?id=2' })).status, 404);
+      assert.equal((await call('GET', '/api/books/' + book.id)).body.coverUrl, undefined);
+    });
+
+    it('only serves files from the covers folder', async () => {
+      assert.equal((await fetch(base + '/api/covers/..%2Fbooks.json')).status, 404);
+      assert.equal((await fetch(base + '/api/covers/nothing.jpg')).status, 404);
+    });
+  });
+});
