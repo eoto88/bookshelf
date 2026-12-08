@@ -1,6 +1,6 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
 import { Book, BookDraft, Loan, isOverdue, newId } from '../models/book';
-import { BookApi, describeError } from './book-api';
+import { BookApi, describeError, isVersionConflict } from './book-api';
 import { collator } from '../collation';
 import { I18n } from '../i18n/i18n';
 
@@ -18,6 +18,11 @@ export const isRemoteCover = (url: string | undefined): url is string => !!url &
  * Changes are applied on screen immediately, then sent to the server one after the
  * other, in order. If a save fails, `syncError` says why; `refresh()` reloads the
  * server's version.
+ *
+ * Each save sends the version of the book it is based on, and the version the server gives
+ * back is kept. If the book was changed elsewhere in between (another device, Claude through
+ * the MCP server), the server refuses the save instead of erasing that change, and the shelf
+ * is reloaded.
  */
 @Injectable({ providedIn: 'root' })
 export class BookStore {
@@ -195,16 +200,34 @@ export class BookStore {
     this._books.update((list) => list.map((b) => (b.id === id ? (changed = fn(b)) : b)));
     if (changed) {
       const book = changed;
-      this.save(() => this.api.replace(book));
+      // Sent with the version known when the call leaves, not when it was queued: an earlier
+      // save of the same book still in the queue will have moved it on by then.
+      this.save(() => this.api.replace({ ...book, version: this.versionOf(id) ?? book.version }));
     }
   }
 
   /** Sends a change to the server; failures are reported through `syncError`. */
-  private save(call: () => Promise<unknown>): void {
+  private save(call: () => Promise<Book | void>): void {
     this.enqueue(call).then(
-      () => this._syncError.set(null),
-      (e) => this._syncError.set(describeError(e, this.t)),
+      (saved) => {
+        if (saved) this.keepVersion(saved);
+        this._syncError.set(null);
+      },
+      (e) => {
+        this._syncError.set(describeError(e, this.t));
+        // Someone else changed the book: show their version rather than keep a change the server refused.
+        if (isVersionConflict(e)) void this.writes.then(() => this.refresh());
+      },
     );
+  }
+
+  private versionOf(id: string): number | undefined {
+    return this._books().find((b) => b.id === id)?.version;
+  }
+
+  /** Takes the server's new version, without undoing local changes made since the save left. */
+  private keepVersion(saved: Book): void {
+    this._books.update((list) => list.map((b) => (b.id === saved.id && b.version !== saved.version ? { ...b, version: saved.version } : b)));
   }
 
   /** Queues a call to the server so changes arrive in the order they were made. */

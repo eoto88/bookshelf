@@ -32,7 +32,8 @@ which corrupts the stdio protocol.
   Server-side code imports it with the `.ts` extension; Angular code without.
 - `server/db.ts`: `BookDb` (whole collection in memory, atomic JSON writes) and `normalize()`,
   which rebuilds each book field by field. A new `Book` field must be added there too, or the
-  API drops it.
+  API drops it. `version` is owned by `BookDb` (+1 per save); clients send it back in
+  `If-Match` and get a 409 `versionConflict` if the book changed meanwhile.
 - `mcp/src/`: `server.ts` builds the server (transport-independent), `stdio.ts` is the entry
   point, `tools/read.ts` and `tools/write.ts` the tools, `library.ts` the pure query, stats and
   recommendation logic, `confirm.ts` the HMAC confirmation tokens, `audit.ts` the call log.

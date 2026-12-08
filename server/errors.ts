@@ -18,6 +18,7 @@ const MESSAGES: ApiErrorMessages = {
   titleRequired: () => 'The title is required',
   invalidField: (p) => `Invalid field "${p.field}"`,
   duplicateId: (p) => `A book with id ${p.id} already exists`,
+  versionConflict: (p) => `The book was changed by someone else in the meantime (it is now at version ${p.version}). Reload it and try again`,
   urlMissing: () => 'Missing "url" field',
   invalidCoverUrl: () => 'Invalid cover address',
   hostNotAllowed: (p) => `Site not allowed for covers: ${p.host}`,

@@ -1,6 +1,6 @@
 import type { Messages } from '../i18n/messages';
 import type { ApiErrorBody } from '../models/api-error';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { Book } from '../models/book';
@@ -20,8 +20,10 @@ export class BookApi {
     return firstValueFrom(this.http.post<Book>(BASE, book));
   }
 
+  /** Saves a book. With its version, the server refuses (409) if someone changed it in between. */
   replace(book: Book): Promise<Book> {
-    return firstValueFrom(this.http.put<Book>(`${BASE}/${encodeURIComponent(book.id)}`, book));
+    const headers = book.version === undefined ? undefined : new HttpHeaders({ 'If-Match': `"${book.version}"` });
+    return firstValueFrom(this.http.put<Book>(`${BASE}/${encodeURIComponent(book.id)}`, book, { headers }));
   }
 
   remove(id: string): Promise<void> {
@@ -38,7 +40,12 @@ export class BookApi {
   }
 }
 
-/** French, user-facing description of a failed API call. */
+/** True when a save was refused because the book had been changed elsewhere (by another device, or by Claude). */
+export function isVersionConflict(e: unknown): boolean {
+  return e instanceof HttpErrorResponse && e.status === 409 && (e.error as Partial<ApiErrorBody> | null)?.code === 'versionConflict';
+}
+
+/** User-facing description of a failed API call, in the current language. */
 export function describeError(e: unknown, t: Messages): string {
   if (e instanceof HttpErrorResponse) {
     if (e.status === 0) return t.serverUnreachable;

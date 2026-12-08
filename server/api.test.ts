@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -128,6 +128,46 @@ describe('API /api/books', () => {
     }
     assert.deepEqual((await call('POST', '/api/books', { title: 'X', reading: { rating: 0 } })).body.params, { field: 'reading.rating' });
     await call('DELETE', '/api/books/lu');
+  });
+
+  it('versions each book and refuses a save based on an old version', async () => {
+    const put = (body: unknown, ifMatch?: string) =>
+      fetch(base + '/api/books/v1', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', ...(ifMatch !== undefined && { 'If-Match': ifMatch }) },
+        body: JSON.stringify(body),
+      });
+    const created = (await call('POST', '/api/books', { id: 'v1', title: 'Versionné', version: 99 })).body;
+    assert.equal(created.version, 1, 'the client cannot choose the version');
+    assert.equal((await fetch(base + '/api/books/v1')).headers.get('etag'), '"1"');
+
+    const saved = await put({ ...created, notes: 'un' }, '"1"');
+    assert.equal(saved.status, 200);
+    assert.equal(saved.headers.get('etag'), '"2"');
+    assert.equal((await saved.json()).version, 2);
+
+    // Another device still holds version 1: its save would erase "un".
+    const stale = await put({ ...created, notes: 'deux' }, '"1"');
+    assert.equal(stale.status, 409);
+    assert.deepEqual(await stale.json(), {
+      error: 'The book was changed by someone else in the meantime (it is now at version 2). Reload it and try again',
+      code: 'versionConflict',
+      params: { version: 2 },
+    });
+    assert.equal((await call('GET', '/api/books/v1')).body.notes, 'un');
+
+    assert.equal((await put({ ...created, notes: 'trois' }, 'W/"2"')).status, 200, 'weak tags are accepted');
+    assert.equal((await put({ ...created, notes: 'quatre' })).status, 200, 'no If-Match: saved as before');
+    assert.equal((await put({ ...created, notes: 'cinq' }, '*')).status, 200);
+    assert.equal((await put({ ...created }, 'abc')).status, 400);
+    assert.equal((await onDisk()).find((b: { id: string }) => b.id === 'v1').version, 5);
+    await call('DELETE', '/api/books/v1');
+  });
+
+  it('gives version 1 to books saved before versions existed', async () => {
+    const old = join(dir, 'old.json');
+    await writeFile(old, JSON.stringify([{ id: 'ancien', title: 'Ancien', author: '', addedOn: '2020-01-01', history: [] }]));
+    assert.equal((await BookDb.open(old)).get('ancien')!.version, 1);
   });
 
   it('describes errors with a code the app can translate', async () => {

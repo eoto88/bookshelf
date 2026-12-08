@@ -44,9 +44,14 @@ export interface Book {
   loan?: Loan;
   history: PastLoan[];
   reading?: Reading;
+  /**
+   * Set by the server: 1 when the book is created, then +1 on every change. A save that sends
+   * the version it started from (If-Match) is refused if someone changed the book in between.
+   */
+  version?: number;
 }
 
-export type BookDraft = Omit<Book, 'id' | 'addedOn' | 'loan' | 'history'>;
+export type BookDraft = Omit<Book, 'id' | 'addedOn' | 'loan' | 'history' | 'version'>;
 
 /** Lower case, without accents: "Été" is found by typing "ete". Used by every search, in the app and on the server. */
 export function foldText(text: string): string {

@@ -27,7 +27,7 @@ const MIME: Record<string, string> = {
  *   GET    /api/books          every book
  *   GET    /api/books/:id      one book
  *   POST   /api/books          add a book (201)
- *   PUT    /api/books/:id      replace a book
+ *   PUT    /api/books/:id      replace a book; with If-Match: "<version>", only if nobody changed it since (else 409)
  *   DELETE /api/books/:id      remove a book (204)
  *   POST   /api/books/import   add a list of books, skipping duplicates
  *   PUT    /api/books/:id/cover  { url } — download that cover and keep it on the server
@@ -113,7 +113,7 @@ async function handleApi(db: BookDb, covers: CoverStore, req: IncomingMessage, r
 
   if (method === 'GET') {
     const book = db.get(id);
-    return book ? send(res, 200, book) : send(res, 404, errorBody('bookNotFound'));
+    return book ? send(res, 200, book, etag(book)) : send(res, 404, errorBody('bookNotFound'));
   }
   if (method === 'PUT') {
     const previous = db.get(id);
@@ -123,9 +123,9 @@ async function handleApi(db: BookDb, covers: CoverStore, req: IncomingMessage, r
     if (previous?.coverSource && isLocalCover(previous.coverUrl) && (input as Book | null)?.coverUrl === previous.coverSource) {
       input = { ...(input as Book), coverUrl: previous.coverUrl, coverSource: previous.coverSource, coverWidth: previous.coverWidth };
     }
-    const updated = await db.replace(id, input);
+    const updated = await db.replace(id, input, expectedVersion(req));
     if (isLocalCover(previous?.coverUrl) && previous.coverUrl !== updated.coverUrl) await covers.remove(previous.coverUrl);
-    return send(res, 200, updated);
+    return send(res, 200, updated, etag(updated));
   }
   if (method === 'DELETE') {
     const previous = db.get(id)?.coverUrl;
@@ -155,9 +155,23 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
   }
 }
 
-function send(res: ServerResponse, status: number, body: unknown): void {
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+function send(res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}): void {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers });
   res.end(JSON.stringify(body));
+}
+
+/** The book's version as an HTTP entity tag, so standard clients can send it back in If-Match. */
+function etag(book: Book): Record<string, string> {
+  return { ETag: `"${book.version ?? 1}"` };
+}
+
+/** Version from If-Match ("3", 3 or W/"3"); undefined when absent or "*". */
+function expectedVersion(req: IncomingMessage): number | undefined {
+  const header = req.headers['if-match']?.trim();
+  if (!header || header === '*') return undefined;
+  const match = /^(?:W\/)?"?(\d{1,15})"?$/.exec(header);
+  if (!match) throw new ApiError(400, 'invalidField', { field: 'If-Match' });
+  return Number(match[1]);
 }
 
 function notAllowed(res: ServerResponse, allow: string): void {

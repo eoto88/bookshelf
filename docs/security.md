@@ -53,7 +53,7 @@ Trust boundaries:
 | T6 | **Context flooding.** A huge title or note fills the model's context, or crowds out the owner's instructions | Lists return summaries, 20 per page (50 max). Short fields are cut at 200 characters, notes at 2,000, and an answer over 24,000 characters is refused | `injection.test.ts`, `units.test.ts` |
 | T7 | **Exfiltration of personal data.** Injected text asks the model to send notes or friends' details elsewhere | This server has no network tool (`openWorldHint: false` everywhere). Borrowers' contact details are never returned. Read-only mode limits a session to reading. Other tools of the same client (web access, email…) are outside this server's control: see residual risks | `read-tools.test.ts` (*without the borrower contact*) |
 | T8 | **Personal data in logs** | The audit log keeps the shape of each call but replaces notes, comments, friends' names and tokens by their length | `units.test.ts` (*redact*), `write-tools.test.ts` (*logs every call*) |
-| T9 | **Two writers overwrite each other** | The MCP server never opens `books.json`: the REST API is the only writer. A confirmation is refused if the book changed since its preview | `write-tools.test.ts` |
+| T9 | **Two writers overwrite each other** | The MCP server never opens `books.json`: the REST API is the only writer. A confirmation is refused if the book changed since its preview. Every book has a version, and each save sends the version it is based on (`If-Match`): the API refuses (409) a save made from an outdated copy, whether it comes from the MCP server or from the app on another device | `write-tools.test.ts`, `units.test.ts` (*never overwrites*), `server/api.test.ts`, `book-store.spec.ts` |
 | T10 | **Internal details leak to the model** (stack traces, paths) | Unexpected errors return a generic message; details go to the local log only | `units.test.ts` |
 
 ## Residual risks
@@ -74,10 +74,6 @@ These are known and accepted for local use; each has a possible next step.
 - **The REST API is unauthenticated.** Anyone who can reach it on the network can read and
   change the library without going through the MCP server. Keep it on a trusted network.
   *Next step:* an API token, required by the app and the MCP server.
-- **A conflicting edit can still slip in** between the moment a confirmed write reads the
-  book and the moment it saves it (a few milliseconds), and the app can save a book from an
-  outdated copy. *Next step:* versioned books, with the API refusing a save based on an old
-  version.
 
 ## Out of scope
 

@@ -14,6 +14,8 @@ export interface ApiErrorParams {
   status?: number;
   /** Size limit in MB, for `imageTooLarge`. */
   maxMb?: number;
+  /** Current version of the book, for `versionConflict`. */
+  version?: number;
 }
 
 export type ApiErrorCode =
@@ -31,6 +33,7 @@ export type ApiErrorCode =
   | 'titleRequired'
   | 'invalidField'
   | 'duplicateId'
+  | 'versionConflict'
   | 'urlMissing'
   | 'invalidCoverUrl'
   | 'hostNotAllowed'

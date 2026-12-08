@@ -30,7 +30,8 @@ export class BookDb {
     try {
       const parsed = JSON.parse(await readFile(file, 'utf8'));
       if (!Array.isArray(parsed)) throw new Error(`${file} does not contain a list`);
-      db.books = parsed;
+      // Books saved before versions existed start at 1.
+      db.books = parsed.map((b: Book) => (b.version ? b : { ...b, version: 1 }));
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
       await mkdir(dirname(file), { recursive: true });
@@ -48,17 +49,25 @@ export class BookDb {
   }
 
   async create(input: unknown): Promise<Book> {
-    const book = normalize(input);
+    const book = { ...normalize(input), version: 1 };
     if (this.get(book.id)) throw new ApiError(409, 'duplicateId', { id: book.id });
     this.books.push(book);
     await this.save();
     return book;
   }
 
-  async replace(id: string, input: unknown): Promise<Book> {
+  /**
+   * Replaces a book. With `expectedVersion` (the version the client started from), the change is
+   * refused if the book was changed since: nobody silently overwrites someone else's edit.
+   */
+  async replace(id: string, input: unknown, expectedVersion?: number): Promise<Book> {
     const index = this.books.findIndex((b) => b.id === id);
     if (index < 0) throw new ApiError(404, 'bookNotFound');
-    const book = normalize({ ...(input as object), id });
+    const current = this.books[index]!.version ?? 1;
+    if (expectedVersion !== undefined && expectedVersion !== current) {
+      throw new ApiError(409, 'versionConflict', { version: current });
+    }
+    const book = { ...normalize({ ...(input as object), id }), version: current + 1 };
     this.books[index] = book;
     await this.save();
     return book;
@@ -79,7 +88,7 @@ export class BookDb {
     const added: Book[] = [];
     let skipped = 0;
     for (const raw of input) {
-      const book = normalize(raw);
+      const book = { ...normalize(raw), version: 1 };
       if (ids.has(book.id) || keys.has(dedupeKey(book))) {
         skipped++;
         continue;
@@ -110,7 +119,7 @@ export class BookDb {
 
 const optionalStrings = ['isbn', 'publisher', 'coverUrl', 'coverSource', 'genre', 'location', 'notes'] as const;
 
-/** Checks the shape of a book coming from a client and fills in what the server owns. */
+/** Checks the shape of a book coming from a client and fills in what the server owns (except `version`, set by BookDb). */
 export function normalize(input: unknown): Book {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new ApiError(400, 'invalidBook');
   const raw = input as Record<string, unknown>;

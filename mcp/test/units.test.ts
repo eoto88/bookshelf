@@ -9,7 +9,7 @@ import { ConfirmationTokens, fingerprint } from '../src/confirm.ts';
 import { genres, sortBooks } from '../src/library.ts';
 import { defineTool, MAX_RESULT_CHARS } from '../src/tool.ts';
 import { nextReading } from '../src/tools/write.ts';
-import { FIXTURE } from './helpers.ts';
+import { FIXTURE, startApi } from './helpers.ts';
 
 describe('config', () => {
   it('defaults to the local API with writes allowed', () => {
@@ -108,6 +108,19 @@ describe('HttpBackend', () => {
     const backend = new HttpBackend('http://127.0.0.1:9', { timeoutMs: 1000 });
     await assert.rejects(backend.list(), (e: Error) => e instanceof BackendError && /not reachable.*npm run serveur/.test(e.message));
   });
+  it('never overwrites a change made since the book was read', async () => {
+    const api = await startApi();
+    try {
+      const backend = new HttpBackend(api.url);
+      const read = (await backend.get('dune'))!;
+      await backend.replace({ ...read, notes: 'saved first, by the app' });
+      await assert.rejects(backend.replace({ ...read, notes: 'from an outdated copy' }), /changed by someone else.*new preview/);
+      assert.equal((await backend.get('dune'))!.notes, 'saved first, by the app');
+    } finally {
+      await api.close();
+    }
+  });
+
   it('passes on the API error message', async () => {
     const fake = (async () => Response.json({ error: 'The title is required', code: 'titleRequired' }, { status: 400 })) as typeof fetch;
     await assert.rejects(new HttpBackend('http://api', { fetch: fake }).create({ title: '', author: '' }), /refused the request \(400: The title is required\)/);

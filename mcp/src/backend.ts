@@ -53,16 +53,18 @@ export class HttpBackend implements LibraryBackend {
     return (await this.request('POST', '/api/books', book)) as Book;
   }
 
+  /** Saves the book only if it is still at `book.version`: a change made meanwhile is never overwritten. */
   async replace(book: Book): Promise<Book> {
-    return (await this.request('PUT', `/api/books/${encodeURIComponent(book.id)}`, book)) as Book;
+    const ifMatch: Record<string, string> = book.version === undefined ? {} : { 'If-Match': `"${book.version}"` };
+    return (await this.request('PUT', `/api/books/${encodeURIComponent(book.id)}`, book, ifMatch)) as Book;
   }
 
-  private async request(method: string, path: string, body?: unknown): Promise<unknown> {
+  private async request(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<unknown> {
     let res: Response;
     try {
       res = await this.fetch(this.baseUrl + path, {
         method,
-        headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+        headers: { ...headers, ...(body !== undefined && { 'Content-Type': 'application/json' }) },
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: AbortSignal.timeout(this.timeoutMs),
       });
@@ -74,10 +76,14 @@ export class HttpBackend implements LibraryBackend {
     }
     if (res.status === 404) throw new NotFound();
     if (!res.ok) {
-      const detail = await res
-        .json()
-        .then((b: { error?: unknown }) => (typeof b.error === 'string' ? b.error : undefined))
-        .catch(() => undefined);
+      const body = (await res.json().catch(() => ({}))) as { error?: unknown; code?: unknown };
+      if (body.code === 'versionConflict') {
+        throw new BackendError(
+          'The book was changed by someone else at the same moment, so nothing was written. ' +
+            'Call the tool again without confirm to get a new preview, and show it to the user.',
+        );
+      }
+      const detail = typeof body.error === 'string' ? body.error : undefined;
       throw new BackendError(`The bookshelf API refused the request (${res.status}${detail ? `: ${detail}` : ''}).`);
     }
     return res.json();
