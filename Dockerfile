@@ -6,6 +6,8 @@ WORKDIR /app
 ENV NODE_ENV=production PORT=3000 HOST=0.0.0.0 DATA_FILE=/app/data/books.json
 COPY server/ ./server/
 # Models shared with the app (types, reading statuses and rating bounds).
+# package.json only says the sources are ES modules; nothing is installed.
+COPY package.json ./
 COPY src/app/models/book.ts src/app/models/api-error.ts ./src/app/models/
 RUN mkdir -p /app/data && chown node:node /app/data
 USER node
