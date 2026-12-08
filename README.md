@@ -78,7 +78,7 @@ npm run test:mcp     # MCP server (node:test), after npm --prefix mcp install
 
 ## MCP server (Claude integration)
 
-The [`mcp/`](mcp/) folder holds a [Model Context Protocol](https://modelcontextprotocol.io) server. With it, Claude (in Claude Desktop, Claude Code or any MCP client) can work with the library: find a book, say what you've read this year, suggest what to read next from the books you already own, and record that you finished a book. Every change is shown as a preview first, and is only written after you approve it.
+The [`mcp/`](mcp/) folder holds a [Model Context Protocol](https://modelcontextprotocol.io) server. With it, Claude (in Claude Code, Claude Desktop or any other MCP client) can work with the library: find a book, say what you've read this year, suggest what to read next from the books you already own, and record that you finished a book. Every change is shown as a preview first, and is only written after you approve it.
 
 ![The bookshelf MCP server answering real calls: recommendations, a reading-status change previewed, refused without its token, then confirmed, and reading statistics](docs/screenshots/mcp-demo.gif)
 
@@ -109,13 +109,7 @@ Requires Node.js 24 or later. The MCP server talks to the bookshelf API, so the 
 npm --prefix mcp install
 ```
 
-**Claude Code**, from the repository folder:
-
-```bash
-claude mcp add --env BOOKSHELF_API_URL=http://localhost:3000 bookshelf -- node "$PWD/mcp/src/stdio.ts"
-```
-
-or share it with the project in a `.mcp.json` file at the root:
+**Claude Code** (CLI or VS Code extension, on macOS, Windows and Linux). The simplest way is a `.mcp.json` file at the root of the repository. The VS Code extension reads it too, so the CLI isn't needed:
 
 ```json
 {
@@ -129,18 +123,38 @@ or share it with the project in a `.mcp.json` file at the root:
 }
 ```
 
-**Claude Desktop**: in *Settings → Developer → Edit Config*, add the server to `claude_desktop_config.json`, then restart Claude Desktop. Use absolute paths: Claude Desktop doesn't start in your project folder, and may not find the right `node` on its own (`which node` gives its path).
+Servers declared in a project's `.mcp.json` must be approved once: Claude Code asks at the next session, and `/mcp` shows whether the server is connected. With the CLI, you can instead add it for yourself only, from the repository folder:
+
+```bash
+claude mcp add --env BOOKSHELF_API_URL=http://localhost:3000 bookshelf -- node "$PWD/mcp/src/stdio.ts"
+```
+
+**Claude Desktop** (macOS and Windows only: there is no Linux version). Open *Settings → Developer → Edit Config*, which opens `claude_desktop_config.json` (`~/Library/Application Support/Claude/` on macOS, `%APPDATA%\Claude\` on Windows). Add the server, then quit and restart Claude Desktop. Use absolute paths: Claude Desktop doesn't start in the project folder and may not find the right `node` on its own (`which node` on macOS, `where node` on Windows).
 
 ```json
 {
   "mcpServers": {
     "bookshelf": {
-      "command": "/usr/local/bin/node",
-      "args": ["/path/to/bookshelf/mcp/src/stdio.ts"],
-      "env": {
-        "BOOKSHELF_API_URL": "http://localhost:3000",
-        "BOOKSHELF_MCP_READONLY": "false"
-      }
+      "command": "/opt/homebrew/bin/node",
+      "args": ["/Users/you/bookshelf/mcp/src/stdio.ts"],
+      "env": { "BOOKSHELF_API_URL": "http://localhost:3000" }
+    }
+  }
+}
+```
+
+On Windows, escape the backslashes: `"command": "C:\\Program Files\\nodejs\\node.exe"`, `"args": ["C:\\Users\\you\\bookshelf\\mcp\\src\\stdio.ts"]`.
+
+**Other MCP clients.** Any client that runs stdio servers works with the same command, arguments and variables. For example, VS Code's agent mode (GitHub Copilot), which also runs on Linux, reads `.vscode/mcp.json`:
+
+```json
+{
+  "servers": {
+    "bookshelf": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["${workspaceFolder}/mcp/src/stdio.ts"],
+      "env": { "BOOKSHELF_API_URL": "http://localhost:3000" }
     }
   }
 }
