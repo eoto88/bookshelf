@@ -10,6 +10,7 @@ import { createHandler } from '../../server/app.ts';
 import { CoverStore } from '../../server/covers.ts';
 import { BookDb } from '../../server/db.ts';
 import type { Book } from '../../src/app/models/book.ts';
+import { type AuditEntry, withAudit } from '../src/audit.ts';
 import { HttpBackend } from '../src/backend.ts';
 import { createServer as createMcpServer } from '../src/server.ts';
 
@@ -38,6 +39,7 @@ export const FIXTURE: Book[] = [
 
 export interface Harness {
   client: Client;
+  audit: AuditEntry[];
   /** Books as the API has them now. */
   books(): Promise<Book[]>;
   call(name: string, args?: Record<string, unknown>): Promise<CallToolResult>;
@@ -72,12 +74,14 @@ export async function startHarness(options: { canWrite?: boolean; books?: Book[]
     confirmationTtlMs: 60_000,
     ...(options.now && { now: options.now }),
   });
+  const audit: AuditEntry[] = [];
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
-  await server.connect(serverSide);
+  await server.connect(withAudit(serverSide, (e) => audit.push(e)));
   const client = new Client({ name: 'test', version: '1.0.0' });
   await client.connect(clientSide);
   return {
     client,
+    audit,
     books: () => backend.list(),
     call: async (name, args = {}) => (await client.callTool({ name, arguments: args })) as CallToolResult,
     async close() {

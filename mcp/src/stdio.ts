@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { withAudit } from './audit.ts';
 import { HttpBackend } from './backend.ts';
 import { loadConfig } from './config.ts';
 import { createServer } from './server.ts';
@@ -24,5 +25,5 @@ const server = createServer({
   secret: config.secret,
   confirmationTtlMs: config.confirmationTtlMs,
 });
-await server.connect(new StdioServerTransport());
+await server.connect(withAudit(new StdioServerTransport()));
 log(`ready: API ${config.apiUrl}, ${config.readOnly ? 'read-only mode' : 'writes allowed with confirmation'}`);

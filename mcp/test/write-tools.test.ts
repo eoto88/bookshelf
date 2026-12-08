@@ -200,4 +200,24 @@ describe('write tools', () => {
       assert.match(errorText(await h.call('add_note_or_rating', { id: 'dune', note: 'x'.repeat(2001) })), /limited to 2000/);
     });
   });
+
+  it('logs every call without personal text', async () => {
+    await confirmed('add_note_or_rating', { id: 'etranger', note: 'Mon avis très personnel' });
+    await h.call('get_book', { id: 'nope' });
+    await h.call('search_books', { minRating: 'beaucoup' });
+
+    const [preview, write, notFound, invalid] = h.audit;
+    assert.deepEqual(preview!.params, { id: 'etranger', note: '[redacted 23 chars]' });
+    assert.deepEqual(preview!.result, { status: 'preview', id: 'etranger', written: false });
+    assert.equal(write!.outcome, 'ok');
+    assert.deepEqual(write!.result, { status: 'written', id: 'etranger', written: true });
+    assert.match(String((write!.params as Record<string, unknown>)['confirmationToken']), /^\[redacted/);
+    assert.equal(notFound!.outcome, 'tool_error');
+    assert.equal(invalid!.outcome, 'tool_error');
+    assert.match(String(invalid!.result!['error']), /minRating/);
+    for (const entry of h.audit) {
+      assert.doesNotMatch(JSON.stringify(entry), /très personnel|Relu pour le club/);
+      assert.ok(entry.durationMs >= 0 && entry.resultChars > 0);
+    }
+  });
 });
