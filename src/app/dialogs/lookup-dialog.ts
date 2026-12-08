@@ -9,6 +9,8 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Book, BookDraft } from '../models/book';
 import { BookLookup, LookupResult } from '../services/book-lookup';
+import { I18n } from '../i18n/i18n';
+import { Messages } from '../i18n/messages';
 
 type FieldKey = 'title' | 'author' | 'year' | 'publisher' | 'isbn' | 'coverUrl';
 
@@ -20,13 +22,13 @@ interface FieldChange {
   selected: boolean;
 }
 
-const FIELDS: { key: FieldKey; label: string }[] = [
-  { key: 'title', label: 'Titre' },
-  { key: 'author', label: 'Auteur' },
-  { key: 'year', label: 'Année' },
-  { key: 'publisher', label: 'Éditeur' },
-  { key: 'isbn', label: 'ISBN' },
-  { key: 'coverUrl', label: 'Couverture' },
+const FIELDS: { key: FieldKey; label: keyof Messages }[] = [
+  { key: 'title', label: 'title' },
+  { key: 'author', label: 'author' },
+  { key: 'year', label: 'year' },
+  { key: 'publisher', label: 'publisher' },
+  { key: 'isbn', label: 'isbn' },
+  { key: 'coverUrl', label: 'cover' },
 ];
 
 /**
@@ -40,26 +42,26 @@ const FIELDS: { key: FieldKey; label: string }[] = [
     MatIconModule, MatInputModule, MatProgressBarModule,
   ],
   template: `
-    <h2 mat-dialog-title>Rechercher en ligne</h2>
+    <h2 mat-dialog-title>{{ t.lookUp }}</h2>
 
     <mat-dialog-content>
       @if (!chosen()) {
         <form class="query" (ngSubmit)="search()">
           <mat-form-field subscriptSizing="dynamic">
-            <mat-label>Titre</mat-label>
+            <mat-label>{{ t.title }}</mat-label>
             <input matInput name="title" [(ngModel)]="title" required />
           </mat-form-field>
           <mat-form-field subscriptSizing="dynamic">
-            <mat-label>Auteur</mat-label>
+            <mat-label>{{ t.author }}</mat-label>
             <input matInput name="author" [(ngModel)]="author" />
           </mat-form-field>
           <mat-form-field subscriptSizing="dynamic">
-            <mat-label>ISBN</mat-label>
+            <mat-label>{{ t.isbn }}</mat-label>
             <input matInput name="isbn" [(ngModel)]="isbn" />
-            <mat-hint>Prioritaire s'il est rempli</mat-hint>
+            <mat-hint>{{ t.isbnHint }}</mat-hint>
           </mat-form-field>
           <button mat-flat-button type="submit" [disabled]="loading() || !title.trim()">
-            <mat-icon>search</mat-icon>Rechercher
+            <mat-icon>search</mat-icon>{{ t.search }}
           </button>
         </form>
 
@@ -69,11 +71,11 @@ const FIELDS: { key: FieldKey; label: string }[] = [
           @if (failedSources().length) {
             <p class="warn">
               <mat-icon>cloud_off</mat-icon>
-              {{ failedSources().join(' et ') }} indisponible pour le moment.
+              {{ t.sourcesUnavailable(failedSources()) }}
             </p>
           }
           @if (results().length) {
-            <p class="hint">{{ results().length }} édition(s) trouvée(s). Choisissez celle qui correspond à votre livre :</p>
+            <p class="hint">{{ t.editionsFound(results().length) }}</p>
             <ul class="results">
               @for (r of results(); track $index) {
                 <li>
@@ -85,7 +87,7 @@ const FIELDS: { key: FieldKey; label: string }[] = [
                     }
                     <span class="info">
                       <strong>{{ r.title }}</strong>
-                      <span>{{ r.author || 'Auteur inconnu' }}</span>
+                      <span>{{ r.author || t.unknownAuthor }}</span>
                       <span class="muted">
                         {{ details(r) }}
                       </span>
@@ -97,11 +99,11 @@ const FIELDS: { key: FieldKey; label: string }[] = [
               }
             </ul>
           } @else {
-            <p class="hint">Aucun résultat. Essayez un titre plus court, sans sous-titre, ou seulement le nom de famille de l'auteur.</p>
+            <p class="hint">{{ t.noResults }}</p>
           }
         }
       } @else {
-        <p class="hint">Cochez les informations à mettre à jour :</p>
+        <p class="hint">{{ t.pickFields }}</p>
         <div class="changes">
           @for (c of changes(); track c.key) {
             <mat-checkbox [checked]="c.selected" (change)="toggle(c.key, $event.checked)">
@@ -110,23 +112,23 @@ const FIELDS: { key: FieldKey; label: string }[] = [
             <div class="values">
               @if (c.key === 'coverUrl') {
                 <div class="covers">
-                  @if (c.current) { <img [src]="c.current" alt="Couverture actuelle" referrerpolicy="no-referrer" /> }
+                  @if (c.current) { <img [src]="c.current" [alt]="t.currentCover" referrerpolicy="no-referrer" /> }
                   @else { <span class="no-cover small"><mat-icon>hide_image</mat-icon></span> }
                   <mat-icon>arrow_forward</mat-icon>
-                  <img [src]="c.proposed" alt="Nouvelle couverture" referrerpolicy="no-referrer" />
+                  <img [src]="c.proposed" [alt]="t.newCover" referrerpolicy="no-referrer" />
                 </div>
               } @else {
                 @if (c.current !== undefined && c.current !== '') {
                   <span class="old">{{ c.current }}</span>
                 } @else {
-                  <span class="old empty">(vide)</span>
+                  <span class="old empty">{{ t.emptyValue }}</span>
                 }
                 <mat-icon>arrow_forward</mat-icon>
                 <span class="new">{{ c.proposed }}</span>
               }
             </div>
           } @empty {
-            <p class="hint">Cette édition n'apporte aucune information nouvelle.</p>
+            <p class="hint">{{ t.nothingNew }}</p>
           }
         </div>
       }
@@ -134,12 +136,12 @@ const FIELDS: { key: FieldKey; label: string }[] = [
 
     <mat-dialog-actions align="end">
       @if (chosen()) {
-        <button mat-button (click)="chosen.set(null)"><mat-icon>arrow_back</mat-icon>Autres résultats</button>
+        <button mat-button (click)="chosen.set(null)"><mat-icon>arrow_back</mat-icon>{{ t.otherResults }}</button>
         <button mat-flat-button [disabled]="!selectedCount()" (click)="apply()">
-          Mettre à jour ({{ selectedCount() }})
+          {{ t.updateCount(selectedCount()) }}
         </button>
       } @else {
-        <button mat-button mat-dialog-close>Annuler</button>
+        <button mat-button mat-dialog-close>{{ t.cancel }}</button>
       }
     </mat-dialog-actions>
   `,
@@ -190,6 +192,7 @@ export class LookupDialog implements OnInit {
   private readonly book = inject<Book>(MAT_DIALOG_DATA);
   private readonly ref = inject(MatDialogRef<LookupDialog, Partial<BookDraft>>);
   private readonly lookup = inject(BookLookup);
+  protected readonly t = inject(I18n).t;
 
   protected title = this.book.title;
   protected author = this.book.author;
@@ -213,7 +216,7 @@ export class LookupDialog implements OnInit {
       if (proposed === undefined || proposed === '' || String(proposed) === String(current ?? '')) return [];
       if (key === 'coverUrl' && proposed === this.book.coverSource) return []; // that cover is already saved on the server
       const isEmpty = current === undefined || current === '';
-      return [{ key, label, current, proposed, selected: picked[key] ?? isEmpty }];
+      return [{ key, label: this.t[label] as string, current, proposed, selected: picked[key] ?? isEmpty }];
     });
   });
   protected readonly selectedCount = computed(() => this.changes().filter((c) => c.selected).length);

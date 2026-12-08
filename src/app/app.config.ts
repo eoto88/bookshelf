@@ -1,4 +1,4 @@
-import { ApplicationConfig, LOCALE_ID, provideBrowserGlobalErrorListeners } from '@angular/core';
+import { ApplicationConfig, LOCALE_ID, inject, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { registerLocaleData } from '@angular/common';
 import { provideHttpClient, withFetch } from '@angular/common/http';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
@@ -8,7 +8,8 @@ import { MAT_DATE_LOCALE, provideNativeDateAdapter } from '@angular/material/cor
 import { MAT_ICON_DEFAULT_OPTIONS } from '@angular/material/icon';
 import { MatPaginatorIntl } from '@angular/material/paginator';
 import { MatDatepickerIntl } from '@angular/material/datepicker';
-import { FrenchDatepickerIntl, FrenchPaginatorIntl } from './french-intl';
+import { APP_LANG, localeOf } from './i18n/i18n';
+import { LocalizedDatepickerIntl, LocalizedPaginatorIntl } from './i18n/material-intl';
 
 registerLocaleData(localeFr);
 
@@ -17,11 +18,11 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     provideHttpClient(withFetch()),
     provideRouter(routes, withComponentInputBinding()),
-    { provide: LOCALE_ID, useValue: 'fr-FR' },
-    { provide: MAT_DATE_LOCALE, useValue: 'fr-FR' },
+    { provide: LOCALE_ID, useFactory: () => localeOf(inject(APP_LANG)) },
+    { provide: MAT_DATE_LOCALE, useFactory: () => localeOf(inject(APP_LANG)) },
     provideNativeDateAdapter(),
-    { provide: MatPaginatorIntl, useClass: FrenchPaginatorIntl },
-    { provide: MatDatepickerIntl, useClass: FrenchDatepickerIntl },
+    { provide: MatPaginatorIntl, useClass: LocalizedPaginatorIntl },
+    { provide: MatDatepickerIntl, useClass: LocalizedDatepickerIntl },
     { provide: MAT_ICON_DEFAULT_OPTIONS, useValue: { fontSet: 'material-symbols-outlined' } },
   ],
 };

@@ -6,6 +6,7 @@ import { Book } from '../models/book';
 import { BookApi } from '../services/book-api';
 import { BookStore } from '../services/book-store';
 import { BookViewer } from './book-viewer';
+import { APP_LANG } from '../i18n/i18n';
 
 const books: Book[] = [
   { id: 'b', title: 'Bravo', author: 'Auteur B', addedOn: '', history: [] },
@@ -27,6 +28,7 @@ describe('BookViewer', () => {
     TestBed.configureTestingModule({
       providers: [
         ...appConfig.providers,
+        { provide: APP_LANG, useValue: 'fr' },
         { provide: BookApi, useValue: { list: async () => structuredClone(books), import: async () => ({ added: [], skipped: 0 }) } },
       ],
     });
@@ -72,6 +74,6 @@ describe('BookViewer', () => {
 
   it('says so when the book does not exist', async () => {
     await harness.navigateByUrl('/livre/inconnu');
-    expect(text('.missing p')).toContain("n'est pas (ou plus)");
+    expect(text('.missing p')).toContain('n’est pas (ou plus)');
   });
 });

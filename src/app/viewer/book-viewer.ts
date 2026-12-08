@@ -11,13 +11,14 @@ import { BookActions } from '../services/book-actions';
 import { BookBrowser, sortBooks } from '../services/book-browser';
 import { BookStore } from '../services/book-store';
 import { ViewerNav, preload } from './viewer-nav';
+import { I18n } from '../i18n/i18n';
 
 const SWIPE_MIN = 60; // px
 
 /**
  * One book at a time, on a lectern: big cover, its card, its loans.
  * Pages through the books in the order they are shown (table or shelves),
- * with the arrows, the keyboard (← → Échap) or a swipe.
+ * with the arrows, the keyboard (← → Esc) or a swipe.
  */
 @Component({
   selector: 'app-book-viewer',
@@ -26,24 +27,24 @@ const SWIPE_MIN = 60; // px
     class: 'viewer',
     role: 'dialog',
     'aria-modal': 'true',
-    '[attr.aria-label]': 'book()?.title ?? "Livre"',
+    '[attr.aria-label]': 'book()?.title ?? t.book',
     '(document:keydown)': 'onKey($event)',
   },
   template: `
-    <button mat-icon-button class="close" (click)="close()" matTooltip="Fermer (Échap)" aria-label="Fermer">
+    <button mat-icon-button class="close" (click)="close()" [matTooltip]="t.closeKey" [attr.aria-label]="t.close">
       <mat-icon>close</mat-icon>
     </button>
 
     @if (book(); as b) {
       <div class="stage" (pointerdown)="swipeStart($event)" (pointerup)="swipeEnd($event)" (pointercancel)="swipeX = null">
-        <button mat-icon-button class="nav prev" [disabled]="!previous()" (click)="go('prev')" matTooltip="Livre précédent (←)" aria-label="Livre précédent">
+        <button mat-icon-button class="nav prev" [disabled]="!previous()" (click)="go('prev')" [matTooltip]="t.previousBookKey" [attr.aria-label]="t.previousBook">
           <mat-icon>chevron_left</mat-icon>
         </button>
         <div class="lectern">
           <app-book-cover class="cover" [book]="b" />
           <div class="ledge" aria-hidden="true"></div>
         </div>
-        <button mat-icon-button class="nav next" [disabled]="!following()" (click)="go('next')" matTooltip="Livre suivant (→)" aria-label="Livre suivant">
+        <button mat-icon-button class="nav next" [disabled]="!following()" (click)="go('next')" [matTooltip]="t.nextBookKey" [attr.aria-label]="t.nextBook">
           <mat-icon>chevron_right</mat-icon>
         </button>
       </div>
@@ -54,11 +55,11 @@ const SWIPE_MIN = 60; // px
         @if (b.author) { <p class="author">{{ b.author }}</p> }
 
         <dl>
-          @if (b.year) { <dt>Année</dt><dd>{{ b.year }}</dd> }
-          @if (b.genre) { <dt>Genre</dt><dd>{{ b.genre }}</dd> }
-          @if (b.publisher) { <dt>Éditeur</dt><dd>{{ b.publisher }}</dd> }
-          @if (b.location) { <dt>Emplacement</dt><dd>{{ b.location }}</dd> }
-          @if (b.isbn) { <dt>ISBN</dt><dd>{{ b.isbn }}</dd> }
+          @if (b.year) { <dt>{{ t.year }}</dt><dd>{{ b.year }}</dd> }
+          @if (b.genre) { <dt>{{ t.genre }}</dt><dd>{{ b.genre }}</dd> }
+          @if (b.publisher) { <dt>{{ t.publisher }}</dt><dd>{{ b.publisher }}</dd> }
+          @if (b.location) { <dt>{{ t.location }}</dt><dd>{{ b.location }}</dd> }
+          @if (b.isbn) { <dt>{{ t.isbn }}</dt><dd>{{ b.isbn }}</dd> }
         </dl>
         @if (b.notes) { <p class="notes">{{ b.notes }}</p> }
 
@@ -66,46 +67,46 @@ const SWIPE_MIN = 60; // px
           <div class="status lent" [class.overdue]="overdue()">
             <mat-icon>{{ overdue() ? 'warning' : 'person' }}</mat-icon>
             <div>
-              <strong>Prêté à {{ loan.friend }}</strong>@if (loan.contact) { · {{ loan.contact }} }
+              <strong>{{ t.lentTo(loan.friend) }}</strong>@if (loan.contact) { · {{ loan.contact }} }
               <div>
-                depuis le {{ loan.borrowedOn | date: 'longDate' }}
-                @if (loan.dueDate) { · à rendre le {{ loan.dueDate | date: 'longDate' }} }
+                {{ t.loanSinceLower((loan.borrowedOn | date: 'longDate')!) }}
+                @if (loan.dueDate) { · {{ t.dueOn((loan.dueDate | date: 'longDate')!) }} }
               </div>
               @if (loan.notes) { <div class="loan-notes">{{ loan.notes }}</div> }
             </div>
           </div>
         } @else {
-          <div class="status"><mat-icon>check</mat-icon><span>Sur l'étagère</span></div>
+          <div class="status"><mat-icon>check</mat-icon><span>{{ t.onShelf }}</span></div>
         }
 
         <div class="actions">
           @if (b.loan) {
-            <button mat-flat-button (click)="actions.giveBack(b)"><mat-icon>assignment_return</mat-icon>Rendu</button>
+            <button mat-flat-button (click)="actions.giveBack(b)"><mat-icon>assignment_return</mat-icon>{{ t.giveBack }}</button>
           } @else {
-            <button mat-flat-button (click)="actions.lend(b)"><mat-icon>handshake</mat-icon>Prêter</button>
+            <button mat-flat-button (click)="actions.lend(b)"><mat-icon>handshake</mat-icon>{{ t.lend }}</button>
           }
-          <button mat-stroked-button (click)="actions.edit(b)"><mat-icon>edit</mat-icon>Modifier</button>
-          <button mat-icon-button [matMenuTriggerFor]="more" aria-label="Plus d'actions"><mat-icon>more_vert</mat-icon></button>
+          <button mat-stroked-button (click)="actions.edit(b)"><mat-icon>edit</mat-icon>{{ t.edit }}</button>
+          <button mat-icon-button [matMenuTriggerFor]="more" [attr.aria-label]="t.moreActions"><mat-icon>more_vert</mat-icon></button>
           <mat-menu #more="matMenu">
-            <button mat-menu-item (click)="actions.lookUp(b)"><mat-icon>travel_explore</mat-icon>Rechercher en ligne</button>
-            <button mat-menu-item (click)="remove(b)"><mat-icon>delete</mat-icon>Supprimer</button>
+            <button mat-menu-item (click)="actions.lookUp(b)"><mat-icon>travel_explore</mat-icon>{{ t.lookUp }}</button>
+            <button mat-menu-item (click)="remove(b)"><mat-icon>delete</mat-icon>{{ t.delete }}</button>
           </mat-menu>
         </div>
 
-        <h2>Historique des prêts</h2>
+        <h2>{{ t.loanHistory }}</h2>
         @for (h of b.history; track $index) {
           <p class="past">
             <mat-icon>history</mat-icon>
             <span><strong>{{ h.friend }}</strong> · {{ h.borrowedOn | date: 'mediumDate' }} → {{ h.returnedOn | date: 'mediumDate' }}</span>
           </p>
         } @empty {
-          <p class="muted">Ce livre n'a jamais été prêté.</p>
+          <p class="muted">{{ t.neverLent }}</p>
         }
       </article>
     } @else {
       <div class="missing">
-        <p>Ce livre n'est pas (ou plus) dans la bibliothèque.</p>
-        <button mat-flat-button (click)="close()">Retour à la bibliothèque</button>
+        <p>{{ t.bookMissing }}</p>
+        <button mat-flat-button (click)="close()">{{ t.backToLibrary }}</button>
       </div>
     }
   `,
@@ -119,6 +120,7 @@ export class BookViewer {
   private readonly browser = inject(BookBrowser);
   private readonly nav = inject(ViewerNav);
   private readonly dialog = inject(MatDialog);
+  protected readonly t = inject(I18n).t;
 
   protected readonly book = computed(() => this.store.books().find((b) => b.id === this.id()));
   protected readonly overdue = computed(() => {

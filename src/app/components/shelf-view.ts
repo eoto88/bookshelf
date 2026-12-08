@@ -2,7 +2,8 @@ import { Component, inject } from '@angular/core';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Book } from '../models/book';
 import { spineLook } from '../models/spine';
-import { BookBrowser } from '../services/book-browser';
+import { BookBrowser, NO_LOCATION } from '../services/book-browser';
+import { I18n } from '../i18n/i18n';
 import { BookStore } from '../services/book-store';
 import { ViewerNav } from '../viewer/viewer-nav';
 
@@ -15,16 +16,17 @@ import { ViewerNav } from '../viewer/viewer-nav';
   imports: [MatTooltipModule],
   template: `
     @for (shelf of browser.shelves(); track shelf.location) {
-      <section class="shelf" [attr.aria-label]="shelf.location">
-        <h3 class="label"><span>{{ shelf.location }}</span><small>{{ shelf.books.length }}</small></h3>
+      @let name = shelf.location === noLocation ? t.noLocation : shelf.location;
+      <section class="shelf" [attr.aria-label]="name">
+        <h3 class="label"><span>{{ name }}</span><small>{{ shelf.books.length }}</small></h3>
         <div class="row">
           @for (b of shelf.books; track b.id) {
             @let look = spine(b);
             @let shown = browser.matches()(b);
             <button class="slot" [class.dim]="!shown" [attr.tabindex]="shown ? 0 : -1"
               (click)="nav.open(b, spineEl)"
-              [matTooltip]="b.title + (b.author ? ' — ' + b.author : '') + (b.location && b.location !== shelf.location ? ' · ' + b.location : '') + (b.loan ? ' (prêté à ' + b.loan.friend + ')' : '')"
-              [attr.aria-label]="b.title + (b.loan ? ', prêté' : '')">
+              [matTooltip]="b.title + (b.author ? ' — ' + b.author : '') + (b.location && b.location !== shelf.location ? ' · ' + b.location : '') + (b.loan ? ' (' + t.lentToShort(b.loan.friend) + ')' : '')"
+              [attr.aria-label]="b.title + (b.loan ? t.lentSuffix : '')">
               <span #spineEl class="spine" [class.missing]="!!b.loan" [attr.data-spine]="b.id"
                 [style.--leather]="look.color" [style.--h]="look.height" [style.--w]="look.width">
                 <span class="title">{{ b.title }}</span>
@@ -34,7 +36,7 @@ import { ViewerNav } from '../viewer/viewer-nav';
         </div>
       </section>
     } @empty {
-      <p class="empty">Votre bibliothèque est vide — ajoutez votre premier livre !</p>
+      <p class="empty">{{ t.emptyLibrary }}</p>
     }
   `,
   styles: `
@@ -94,9 +96,10 @@ import { ViewerNav } from '../viewer/viewer-nav';
         .title { opacity: 0.35; }
       }
     }
-    // French spines read from bottom to top.
+    // French spines read from bottom to top, English ones from top to bottom.
     .title {
       writing-mode: vertical-rl; transform: rotate(180deg);
+      :host-context(html[lang|='en']) & { transform: none; }
       max-height: 76%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
       font-family: var(--serif); font-size: 0.82rem; font-weight: 700; letter-spacing: 0.03em;
       color: #ecd598; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.7);
@@ -116,5 +119,7 @@ export class ShelfView {
   protected readonly browser = inject(BookBrowser);
   protected readonly nav = inject(ViewerNav);
   protected readonly store = inject(BookStore);
+  protected readonly t = inject(I18n).t;
+  protected readonly noLocation = NO_LOCATION;
   protected readonly spine = (book: Book) => spineLook(book);
 }

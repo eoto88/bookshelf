@@ -1,3 +1,4 @@
+import type { Messages } from '../i18n/messages';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
@@ -37,11 +38,11 @@ export class BookApi {
 }
 
 /** French, user-facing description of a failed API call. */
-export function describeError(e: unknown): string {
+export function describeError(e: unknown, t: Messages): string {
   if (e instanceof HttpErrorResponse) {
-    if (e.status === 0) return 'serveur injoignable';
+    if (e.status === 0) return t.serverUnreachable;
     if (typeof e.error?.error === 'string') return e.error.error;
-    return `erreur ${e.status}`;
+    return t.httpError(e.status);
   }
   return e instanceof Error ? e.message : String(e);
 }

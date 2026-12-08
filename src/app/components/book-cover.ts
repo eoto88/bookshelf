@@ -1,4 +1,5 @@
-import { Component, computed, input, signal } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
+import { I18n } from '../i18n/i18n';
 import { Book } from '../models/book';
 import { spineLook } from '../models/spine';
 
@@ -14,9 +15,9 @@ import { spineLook } from '../models/spine';
   },
   template: `
     @if (src(); as url) {
-      <img [src]="url" [alt]="'Couverture de ' + book().title" referrerpolicy="no-referrer" (error)="failed.set(url)" />
+      <img [src]="url" [alt]="t.coverOf(book().title)" referrerpolicy="no-referrer" (error)="failed.set(url)" />
     } @else {
-      <div class="made" role="img" [attr.aria-label]="'Couverture de ' + book().title">
+      <div class="made" role="img" [attr.aria-label]="t.coverOf(book().title)">
         <span class="title">{{ book().title }}</span>
         <span class="ornament" aria-hidden="true">❦</span>
         <span class="author">{{ book().author }}</span>
@@ -62,6 +63,7 @@ import { spineLook } from '../models/spine';
 })
 export class BookCover {
   readonly book = input.required<Book>();
+  protected readonly t = inject(I18n).t;
   protected readonly failed = signal<string | null>(null);
   protected readonly color = computed(() => spineLook(this.book()).color);
   protected readonly src = computed(() => {

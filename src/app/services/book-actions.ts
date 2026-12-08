@@ -8,6 +8,7 @@ import { LendDialog } from '../dialogs/lend-dialog';
 import { LookupDialog } from '../dialogs/lookup-dialog';
 import { Book, BookDraft, Loan } from '../models/book';
 import { BookStore } from './book-store';
+import { I18n } from '../i18n/i18n';
 
 /** What can be done to a book, with its dialogs and confirmations. Used by the table, the shelves and the viewer. */
 @Injectable({ providedIn: 'root' })
@@ -15,6 +16,7 @@ export class BookActions {
   private readonly store = inject(BookStore);
   private readonly dialog = inject(MatDialog);
   private readonly snack = inject(MatSnackBar);
+  private readonly t = inject(I18n).t;
 
   async add(): Promise<void> {
     const draft = await firstValueFrom(
@@ -22,7 +24,7 @@ export class BookActions {
     );
     if (!draft) return;
     this.store.add(draft);
-    this.snack.open(`« ${draft.title} » ajouté`, undefined, { duration: 2500 });
+    this.snack.open(this.t.added(draft.title), undefined, { duration: 2500 });
   }
 
   async edit(book: Book): Promise<void> {
@@ -38,30 +40,30 @@ export class BookActions {
     );
     if (!loan) return;
     this.store.lend(book.id, loan);
-    this.snack.open(`« ${book.title} » prêté à ${loan.friend}`, undefined, { duration: 2500 });
+    this.snack.open(this.t.lentSnack(book.title, loan.friend), undefined, { duration: 2500 });
   }
 
   giveBack(book: Book): void {
-    const friend = book.loan?.friend;
+    const friend = book.loan?.friend ?? '';
     this.store.returnBook(book.id);
-    this.snack.open(`« ${book.title} » rendu par ${friend}`, undefined, { duration: 2500 });
+    this.snack.open(this.t.returnedSnack(book.title, friend), undefined, { duration: 2500 });
   }
 
   confirmRemove(book: Book): Promise<boolean | undefined> {
     return firstValueFrom(
       this.dialog
         .open<ConfirmDialog, ConfirmData, boolean>(ConfirmDialog, {
-          data: { title: 'Supprimer ce livre ?', message: `Retirer « ${book.title} » de la bibliothèque ?`, confirm: 'Supprimer' },
+          data: { title: this.t.confirmDeleteTitle, message: this.t.confirmDeleteMessage(book.title), confirm: this.t.delete },
         })
         .afterClosed(),
     );
   }
 
-  /** Removes a book, with an "Annuler" button to put it back. */
+  /** Removes a book, with an undo button to put it back. */
   remove(book: Book): void {
     const removed = this.store.remove(book.id);
     this.snack
-      .open(`« ${book.title} » supprimé`, 'Annuler', { duration: 5000 })
+      .open(this.t.deleted(book.title), this.t.cancel, { duration: 5000 })
       .onAction()
       .subscribe(() => removed && this.store.restore(removed));
   }
@@ -75,13 +77,13 @@ export class BookActions {
     // A new cover hasn't been measured yet.
     this.store.update(book.id, patch.coverUrl ? { ...patch, coverWidth: undefined } : patch);
     const n = Object.keys(patch).length;
-    let message = `${n} information${n > 1 ? 's' : ''} mise${n > 1 ? 's' : ''} à jour`;
+    let message = this.t.fieldsUpdated(n);
     if (patch.coverUrl) {
       // Keep a copy of the new cover on our server rather than linking to the catalogue.
       try {
         await this.store.cacheCover(book.id);
       } catch (e) {
-        message += ` · couverture non enregistrée sur le serveur (${(e as Error).message})`;
+        message += ` · ${this.t.coverNotSaved((e as Error).message)}`;
       }
     }
     this.snack.open(message, undefined, { duration: patch.coverUrl ? 4000 : 2500 });

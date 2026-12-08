@@ -8,30 +8,31 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { Book, BookDraft } from '../models/book';
 import { BookStore } from '../services/book-store';
+import { I18n } from '../i18n/i18n';
 
 @Component({
   selector: 'app-book-dialog',
   imports: [ReactiveFormsModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatButtonModule, MatAutocompleteModule],
   template: `
-    <h2 mat-dialog-title>{{ data ? 'Modifier le livre' : 'Ajouter un livre' }}</h2>
+    <h2 mat-dialog-title>{{ data ? t.editBook : t.addBook }}</h2>
     <form [formGroup]="form" (ngSubmit)="save()">
       <mat-dialog-content class="grid">
         <mat-form-field class="full">
-          <mat-label>Titre</mat-label>
+          <mat-label>{{ t.title }}</mat-label>
           <input matInput formControlName="title" cdkFocusInitial required />
           @if (form.controls.title.hasError('required')) {
-            <mat-error>Le titre est obligatoire</mat-error>
+            <mat-error>{{ t.titleRequired }}</mat-error>
           }
         </mat-form-field>
         <mat-form-field class="full">
-          <mat-label>Auteur</mat-label>
+          <mat-label>{{ t.author }}</mat-label>
           <input matInput formControlName="author" required />
           @if (form.controls.author.hasError('required')) {
-            <mat-error>L'auteur est obligatoire</mat-error>
+            <mat-error>{{ t.authorRequired }}</mat-error>
           }
         </mat-form-field>
         <mat-form-field>
-          <mat-label>Genre</mat-label>
+          <mat-label>{{ t.genre }}</mat-label>
           <input matInput formControlName="genre" [matAutocomplete]="genreAuto" />
           <mat-autocomplete #genreAuto="matAutocomplete">
             @for (g of genreOptions(); track g) {
@@ -40,32 +41,32 @@ import { BookStore } from '../services/book-store';
           </mat-autocomplete>
         </mat-form-field>
         <mat-form-field>
-          <mat-label>Année</mat-label>
+          <mat-label>{{ t.year }}</mat-label>
           <input matInput type="number" formControlName="year" />
           @if (form.controls.year.invalid) {
-            <mat-error>Saisissez une année valide</mat-error>
+            <mat-error>{{ t.yearInvalid }}</mat-error>
           }
         </mat-form-field>
         <mat-form-field>
-          <mat-label>ISBN</mat-label>
+          <mat-label>{{ t.isbn }}</mat-label>
           <input matInput formControlName="isbn" />
         </mat-form-field>
         <mat-form-field>
-          <mat-label>Éditeur</mat-label>
+          <mat-label>{{ t.publisher }}</mat-label>
           <input matInput formControlName="publisher" />
         </mat-form-field>
         <mat-form-field class="full">
-          <mat-label>Emplacement</mat-label>
-          <input matInput formControlName="location" placeholder="Étagère 2, rang B" />
+          <mat-label>{{ t.location }}</mat-label>
+          <input matInput formControlName="location" [placeholder]="t.locationPlaceholder" />
         </mat-form-field>
         <mat-form-field class="full">
-          <mat-label>Remarques</mat-label>
+          <mat-label>{{ t.notes }}</mat-label>
           <textarea matInput formControlName="notes" rows="2"></textarea>
         </mat-form-field>
       </mat-dialog-content>
       <mat-dialog-actions align="end">
-        <button mat-button type="button" mat-dialog-close>Annuler</button>
-        <button mat-flat-button type="submit" [disabled]="form.invalid">Enregistrer</button>
+        <button mat-button type="button" mat-dialog-close>{{ t.cancel }}</button>
+        <button mat-flat-button type="submit" [disabled]="form.invalid">{{ t.save }}</button>
       </mat-dialog-actions>
     </form>
   `,
@@ -79,6 +80,7 @@ export class BookDialog {
   protected readonly data = inject<Book | null>(MAT_DIALOG_DATA);
   private readonly ref = inject(MatDialogRef<BookDialog, BookDraft>);
   private readonly store = inject(BookStore);
+  protected readonly t = inject(I18n).t;
 
   protected readonly form = inject(FormBuilder).nonNullable.group({
     title: [this.data?.title ?? '', Validators.required],

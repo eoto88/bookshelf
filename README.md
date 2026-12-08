@@ -28,6 +28,7 @@ A self-hosted web app to catalogue a home library and keep track of the books le
 - **Covers**: chosen covers are downloaded and stored on the server. Books without one get a generated cover.
 - **Search and filters**: search titles, authors, genres and friends' names, and filter by status (available, lent, overdue).
 - **Backup**: export and import the whole collection as JSON. Duplicates are skipped on import.
+- **English and French**: follows the browser's language and can be switched from the menu. Dates, plurals and even the direction of the titles on the spines follow the language.
 - **Responsive**, with light and dark themes in a wood-and-brass look built on Angular Material.
 
 ## Tech highlights
@@ -85,6 +86,7 @@ npm run test:api     # API (node:test)
 - **Recherche en ligne** sur Open Library et Google Books (titre, auteur ou ISBN).
 - **Couvertures** téléchargées sur le serveur, ou générées quand il n'y en a pas.
 - **Sauvegarde** : export et import JSON. Les doublons sont ignorés à l'import.
+- **Français et anglais** : la langue du navigateur est choisie par défaut et se change dans le menu.
 - Interface adaptée au téléphone, avec thème clair et sombre.
 
 ### Commandes

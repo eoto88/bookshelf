@@ -2,6 +2,7 @@ import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angul
 import { Book, BookDraft, Loan, isOverdue, newId } from '../models/book';
 import { BookApi, describeError } from './book-api';
 import { collator } from '../collation';
+import { I18n } from '../i18n/i18n';
 
 /** Local copy of the shelf, shown instantly at start-up and when the server can't be reached. */
 const STORAGE_KEY = 'bookshelf.books.v1';
@@ -21,6 +22,7 @@ export const isRemoteCover = (url: string | undefined): url is string => !!url &
 @Injectable({ providedIn: 'root' })
 export class BookStore {
   private readonly api = inject(BookApi);
+  private readonly t = inject(I18n).t;
   private readonly _books = signal<Book[]>(this.readCache());
   private readonly _syncError = signal<string | null>(null);
   private writes: Promise<unknown> = Promise.resolve();
@@ -82,7 +84,7 @@ export class BookStore {
       if (!this.pendingWrites) this._books.set(books);
       this._syncError.set(null);
     } catch (e) {
-      this._syncError.set(describeError(e));
+      this._syncError.set(describeError(e, this.t));
     }
   }
 
@@ -134,7 +136,7 @@ export class BookStore {
 
   /**
    * Has the server download the book's external cover and keep its own copy.
-   * Rejects with a French message when the download fails; the external cover is then kept.
+   * Rejects with a translated message when the download fails; the external cover is then kept.
    */
   async cacheCover(id: string): Promise<void> {
     const book = this._books().find((b) => b.id === id);
@@ -144,7 +146,7 @@ export class BookStore {
       const saved = await this.enqueue(() => this.api.cacheCover(id, url));
       this._books.update((list) => list.map((b) => (b.id === id ? saved : b)));
     } catch (e) {
-      throw new Error(describeError(e));
+      throw new Error(describeError(e, this.t));
     }
   }
 
@@ -176,7 +178,7 @@ export class BookStore {
    */
   async importJson(json: string): Promise<{ added: number; skipped: number }> {
     const parsed = JSON.parse(json);
-    if (!Array.isArray(parsed)) throw new Error('Le fichier doit contenir une liste de livres');
+    if (!Array.isArray(parsed)) throw new Error(this.t.importNotAList);
     const valid = parsed.filter((raw) => raw && typeof raw.title === 'string' && raw.title.trim());
     await this.writes; // let earlier changes reach the server first
     try {
@@ -184,7 +186,7 @@ export class BookStore {
       this._books.update((list) => [...list, ...added]);
       return { added: added.length, skipped };
     } catch (e) {
-      throw new Error(describeError(e));
+      throw new Error(describeError(e, this.t));
     }
   }
 
@@ -201,7 +203,7 @@ export class BookStore {
   private save(call: () => Promise<unknown>): void {
     this.enqueue(call).then(
       () => this._syncError.set(null),
-      (e) => this._syncError.set(describeError(e)),
+      (e) => this._syncError.set(describeError(e, this.t)),
     );
   }
 
@@ -221,7 +223,7 @@ export class BookStore {
         if (local.length) await this.api.import(local);
         localStorage.setItem(MIGRATED_KEY, '1');
       } catch (e) {
-        this._syncError.set(describeError(e));
+        this._syncError.set(describeError(e, this.t));
         return;
       }
     }

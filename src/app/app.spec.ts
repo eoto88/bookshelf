@@ -4,6 +4,7 @@ import { appConfig } from './app.config';
 import { Book } from './models/book';
 import { BookApi } from './services/book-api';
 import { BookStore } from './services/book-store';
+import { APP_LANG, Lang } from './i18n/i18n';
 
 /** In-memory stand-in for the Node.js API, with the same duplicate rules as the server. */
 class FakeApi {
@@ -39,11 +40,11 @@ class FakeApi {
 describe('App', () => {
   let api: FakeApi;
 
-  const setup = () => {
+  const setup = (lang: Lang = 'fr') => {
     api = new FakeApi();
     TestBed.configureTestingModule({
       imports: [App],
-      providers: [...appConfig.providers, { provide: BookApi, useValue: api }],
+      providers: [...appConfig.providers, { provide: BookApi, useValue: api }, { provide: APP_LANG, useValue: lang }],
     });
   };
   /** Waits until every queued save has reached the (fake) server. */
@@ -61,6 +62,17 @@ describe('App', () => {
     expect(el.querySelector('.brand')?.textContent).toContain('Ma bibliothèque');
     expect(el.querySelectorAll('tr.mat-mdc-row:not(.mat-mdc-no-data-row)').length).toBe(0);
     expect(el.querySelector('.empty')?.textContent).toContain('Votre bibliothèque est vide');
+  });
+
+  it('speaks English when asked to', async () => {
+    TestBed.resetTestingModule();
+    setup('en');
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.brand')?.textContent).toContain('My Library');
+    expect(el.querySelector('.empty')?.textContent).toContain('Your library is empty');
+    expect(document.documentElement.lang).toBe('en');
   });
 
   it('loads the books saved on the server', async () => {

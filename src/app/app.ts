@@ -25,6 +25,7 @@ import { BookActions } from './services/book-actions';
 import { BookBrowser } from './services/book-browser';
 import { ShelfView } from './components/shelf-view';
 import { ViewerNav } from './viewer/viewer-nav';
+import { I18n } from './i18n/i18n';
 
 @Component({
   selector: 'app-root',
@@ -42,6 +43,8 @@ export class App {
   protected readonly actions = inject(BookActions);
   protected readonly nav = inject(ViewerNav);
   private readonly snack = inject(MatSnackBar);
+  protected readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
 
   protected readonly isOverdue = isOverdue;
   protected readonly spine = spineLook;
@@ -56,7 +59,7 @@ export class App {
   );
   protected readonly dataSource = new MatTableDataSource<Book>([]);
 
-  /** Progress of "Enregistrer les couvertures", null when not running. */
+  /** Progress of the "High-quality covers" download, null when not running. */
   protected readonly coverProgress = signal<{ done: number; total: number } | null>(null);
 
   private readonly coverSnack = viewChild.required<TemplateRef<unknown>>('coverSnack');
@@ -76,7 +79,7 @@ export class App {
       const error = this.store.syncError();
       if (!error) return;
       this.snack
-        .open(`Sauvegarde impossible : ${error}`, 'Recharger', { duration: 8000 })
+        .open(this.t.saveFailed(error), this.t.reload, { duration: 8000 })
         .onAction()
         .subscribe(() => this.store.refresh());
     });
@@ -99,7 +102,7 @@ export class App {
     const blob = new Blob([this.store.exportJson()], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `bibliotheque-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `${this.t.exportFileName}-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
   }
@@ -116,8 +119,8 @@ export class App {
     try {
       const { saved, failed } = await this.store.cacheAllCovers((done, total) => this.coverProgress.set({ done, total }));
       progress.dismiss();
-      let message = `${saved} couverture${saved > 1 ? 's' : ''} enregistrée${saved > 1 ? 's' : ''} sur le serveur`;
-      if (failed) message += ` · ${failed} échec${failed > 1 ? 's' : ''}, réessayez plus tard`;
+      let message = this.t.coversSaved(saved);
+      if (failed) message += ` · ${this.t.coversFailed(failed)}`;
       this.snack.open(message, 'OK', { duration: failed ? undefined : 4000 });
     } finally {
       this.coverProgress.set(null);
@@ -130,10 +133,10 @@ export class App {
     if (!file) return;
     try {
       const { added, skipped } = await this.store.importJson(await file.text());
-      const msg = `${added} livre${added > 1 ? 's' : ''} ajouté${added > 1 ? 's' : ''}`;
-      this.snack.open(skipped ? `${msg}, ${skipped} déjà présent${skipped > 1 ? 's' : ''}` : msg, undefined, { duration: 3500 });
+      const msg = this.t.imported(added);
+      this.snack.open(skipped ? `${msg}, ${this.t.alreadyThere(skipped)}` : msg, undefined, { duration: 3500 });
     } catch (e) {
-      this.snack.open(`Échec de l'import : ${(e as Error).message}`, 'OK');
+      this.snack.open(this.t.importFailed((e as Error).message), 'OK');
     }
   }
 }
