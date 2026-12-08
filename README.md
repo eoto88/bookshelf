@@ -8,6 +8,7 @@ A self-hosted web app to catalogue a home library and keep track of the books le
 ![TypeScript](https://img.shields.io/badge/TypeScript-6-3178c6?logo=typescript&logoColor=white)
 ![Node.js](https://img.shields.io/badge/Node.js-zero%20dependency%20API-5fa04e?logo=nodedotjs&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-compose-2496ed?logo=docker&logoColor=white)
+![MCP](https://img.shields.io/badge/MCP-server-d97757)
 ![Tests](https://img.shields.io/badge/tests-Vitest%20%2B%20node%3Atest-6e9f18)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
@@ -28,6 +29,7 @@ A self-hosted web app to catalogue a home library and keep track of the books le
 - **Covers**: chosen covers are downloaded and stored on the server. Books without one get a generated cover.
 - **Search and filters**: search titles, authors, genres and friends' names, and filter by status (available, lent, overdue).
 - **Backup**: export and import the whole collection as JSON. Duplicates are skipped on import.
+- **Claude integration**: an [MCP server](#mcp-server-claude-integration) lets Claude search the library, give reading statistics and recommendations, and update reading status, ratings and notes, with a preview to approve before each change.
 - **English and French**: follows the browser's language and can be switched from the menu. Dates, plurals and even the direction of the titles on the spines follow the language.
 - **Responsive**, with light and dark themes in a wood-and-brass look built on Angular Material.
 
@@ -40,7 +42,8 @@ A self-hosted web app to catalogue a home library and keep track of the books le
 | Storage | A single JSON file. Writes are queued and atomic (temp file + rename), and the previous version is kept as `.bak` |
 | Security | Cover downloads go through a host allow-list (including after redirects), with content-type and 5 MB size checks. The Google Books API key stays on the server behind a proxy endpoint |
 | Deployment | Multi-stage Docker build: nginx serves the app and proxies `/api`. The API container runs as a non-root user with a health check |
-| Tests | Vitest for the frontend, `node:test` for the API, with external services mocked |
+| AI integration | MCP server on the official TypeScript SDK: Zod-validated tools with annotations, two-step writes signed with HMAC, read-only mode, redacted audit log |
+| Tests | Vitest for the frontend, `node:test` for the API and the MCP server (including an end-to-end stdio test), with external services mocked |
 
 ## Quick start
 
@@ -70,7 +73,102 @@ Load sample data from the app menu with **Importer (JSON)** and the file [`impor
 ```bash
 npm test             # frontend (Vitest)
 npm run test:api     # API (node:test)
+npm run test:mcp     # MCP server (node:test), after npm --prefix mcp install
 ```
+
+## MCP server (Claude integration)
+
+The [`mcp/`](mcp/) folder holds a [Model Context Protocol](https://modelcontextprotocol.io) server. With it, Claude (in Claude Desktop, Claude Code or any MCP client) can work with the library: find a book, say what you've read this year, suggest what to read next from the books you already own, and record that you finished a book. Every change is shown as a preview first, and is only written after you approve it.
+
+<!-- TODO: record a demo and save it as docs/screenshots/mcp-demo.gif, then replace this comment with:
+![Claude using the bookshelf MCP server](docs/screenshots/mcp-demo.gif)
+Suggested script, in Claude Desktop: "What should I read next?" → "I finished Le Vide yesterday, give it 5 stars" (shows the preview, then the confirmation) → "How many books did I read this year?" -->
+
+### Tools
+
+| Tool | What it does | Annotations |
+| --- | --- | --- |
+| `search_books` | Search by text, title, author, genre, reading status, loan or minimum rating. Ignores case and accents | read-only |
+| `get_book` | Full details of one book: notes, reading dates, rating, current loan | read-only |
+| `list_books` | Browse page by page, filtered by status (`read`, `to-read`, `reading`, `unset`) or `lent`, in any order | read-only |
+| `reading_stats` | Books per status, books finished per year, favorite genres and authors, loans | read-only |
+| `recommend_from_library` | Unread books you own, ranked from the genres and authors of the books you rated 4★ or more, each with its reasons | read-only |
+| `add_book` | Adds a book. The preview flags a book with the same title and author | write, additive |
+| `update_reading_status` | Sets the status, and the start or finish date | write, `destructiveHint` (replaces the status), `idempotentHint` |
+| `add_note_or_rating` | Sets the 1–5 rating and/or appends a dated comment to the notes | write, `destructiveHint` (replaces the rating), not idempotent |
+
+Every tool has `openWorldHint: false`: it only touches your library. There is no delete tool.
+
+Two **resources** list the values filters accept: `bookshelf://genres` (genres in use, with counts) and `bookshelf://statuses`.
+
+### Setup
+
+Requires Node.js 24 or later. The MCP server talks to the bookshelf API, so the API must be running (`npm run serveur`, `npm run api`, or Docker).
+
+```bash
+npm --prefix mcp install
+```
+
+**Claude Code**, from the repository folder:
+
+```bash
+claude mcp add --env BOOKSHELF_API_URL=http://localhost:3000 bookshelf -- node "$PWD/mcp/src/stdio.ts"
+```
+
+or share it with the project in a `.mcp.json` file at the root:
+
+```json
+{
+  "mcpServers": {
+    "bookshelf": {
+      "command": "node",
+      "args": ["mcp/src/stdio.ts"],
+      "env": { "BOOKSHELF_API_URL": "http://localhost:3000" }
+    }
+  }
+}
+```
+
+**Claude Desktop**: in *Settings → Developer → Edit Config*, add the server to `claude_desktop_config.json`, then restart Claude Desktop. Use absolute paths: Claude Desktop doesn't start in your project folder, and may not find the right `node` on its own (`which node` gives its path).
+
+```json
+{
+  "mcpServers": {
+    "bookshelf": {
+      "command": "/usr/local/bin/node",
+      "args": ["/path/to/bookshelf/mcp/src/stdio.ts"],
+      "env": {
+        "BOOKSHELF_API_URL": "http://localhost:3000",
+        "BOOKSHELF_MCP_READONLY": "false"
+      }
+    }
+  }
+}
+```
+
+| Variable | Default | Role |
+| --- | --- | --- |
+| `BOOKSHELF_API_URL` | `http://localhost:3000` | Address of the bookshelf API. With Docker, the nginx address works too (`http://localhost:8080`) |
+| `BOOKSHELF_MCP_READONLY` | `false` | `true` removes the three write tools |
+| `BOOKSHELF_MCP_SECRET` | random at each start | Key that signs confirmation tokens (32 characters or more). Only useful to keep tokens valid across restarts |
+
+### Security choices
+
+- **One writer.** The MCP server goes through the REST API instead of opening `data/books.json` itself. Both processes keep the whole collection in memory, so two writers would silently overwrite each other's changes. The API also keeps its own validation as a second check.
+- **Two-step writes.** Called without `confirm`, a write tool only returns a preview (`before` / `after`) and a `confirmationToken`. The write happens on a second call with the same arguments, `confirm: true` and that token. The token is an HMAC-SHA256 over the tool name, the exact arguments, the book as it was during the preview, and the date. So the model can't make one up, can't preview one change and apply another, and can't apply a stale preview after the book changed. Tokens expire after 5 minutes and can't be replayed. The token proves that a preview was produced, not that a person read it. That part is the client's job: Claude asks before each tool call unless you allow it permanently. That's why the server's instructions tell the model to show the preview and wait.
+- **Read-only mode.** With `BOOKSHELF_MCP_READONLY=true`, the write tools are not registered at all: the model doesn't see them and can't call them. An unclear value (`ture`) stops the server instead of leaving writes allowed.
+- **Strict input.** Every tool has a Zod schema that rejects unknown arguments (a typo like `titel` is an error, not a filter silently ignored) and explains what is expected (`rating must be at most 5`, `finishedOn must be a date written YYYY-MM-DD`). Dates are checked: no finish before start, nothing in the future.
+- **Context budget.** Lists return short summaries (id, title, author, genre, year, status, rating, lent), 20 per page by default and 50 at most. Long notes are cut at 2,000 characters, and no answer can go over 24,000 characters.
+- **Less personal data.** Answers leave out the borrower's contact details. The audit log (one JSON line per call on stderr: tool, arguments, outcome, duration, size) replaces notes, comments, friends' names and tokens by their length. It runs at the transport level, so calls rejected by validation are logged too.
+- **Ready for remote use, not exposed yet.** The server runs over stdio only: it is started by your own client, as you. `createServer()` doesn't depend on the transport, and permissions come from a `Policy` object. A Streamable HTTP transport would add OAuth and build that `Policy` from the token's scopes (`books:read`, `books:write`), without changing the tools. Note that the bookshelf API itself has no authentication: keep it on a trusted network.
+
+### Tests
+
+```bash
+npm run test:mcp
+```
+
+Unit tests cover each tool against the real API on a free port, including unknown books, invalid input, writes without or with a bad confirmation, and read-only mode. An integration test starts the server process over stdio with the SDK's MCP client and checks that a confirmed change reaches the file. To check the server by hand with MCP Inspector, follow [docs/mcp-inspector.md](docs/mcp-inspector.md).
 
 ---
 
@@ -87,6 +185,7 @@ npm run test:api     # API (node:test)
 - **Couvertures** téléchargées sur le serveur, ou générées quand il n'y en a pas.
 - **Sauvegarde** : export et import JSON. Les doublons sont ignorés à l'import.
 - **Français et anglais** : la langue du navigateur est choisie par défaut et se change dans le menu.
+- **Intégration avec Claude** : un serveur MCP permet à Claude de chercher dans la bibliothèque, de donner des statistiques et des suggestions de lecture, et de modifier statut, note et commentaires après confirmation. Voir [MCP server](#mcp-server-claude-integration) (en anglais).
 - Interface adaptée au téléphone, avec thème clair et sombre.
 
 ### Commandes
@@ -97,7 +196,7 @@ npm run test:api     # API (node:test)
 | `npm start` | Démarre Angular sur le port 4200. Les appels `/api` sont relayés vers le port 3000 (`proxy.conf.json`) |
 | `npm run reseau` | Comme `npm start`, mais accessible depuis les autres appareils du réseau local |
 | `npm run build && npm run serveur` | Version finale : l'API sert aussi l'application compilée, tout passe par le port 3000 |
-| `npm test` / `npm run test:api` | Lance les tests du frontend ou de l'API |
+| `npm test` / `npm run test:api` / `npm run test:mcp` | Lance les tests du frontend, de l'API ou du serveur MCP |
 
 Variables d'environnement : `PORT` (3000), `HOST` (0.0.0.0), `DATA_FILE` (data/books.json) et `GOOGLE_BOOKS_API_KEY`. Le serveur les lit aussi dans `.env`.
 
