@@ -62,11 +62,12 @@ export async function startApi(books: Book[] = FIXTURE): Promise<{ url: string; 
 }
 
 /** API + MCP server + MCP client, connected in memory. */
-export async function startHarness(options: { books?: Book[]; secret?: Buffer; now?: () => number } = {}): Promise<Harness> {
+export async function startHarness(options: { canWrite?: boolean; books?: Book[]; secret?: Buffer; now?: () => number } = {}): Promise<Harness> {
   const api = await startApi(options.books);
   const backend = new HttpBackend(api.url);
   const server = createMcpServer({
     backend,
+    policy: { canWrite: options.canWrite ?? true },
     secret: options.secret ?? Buffer.alloc(32, 7),
     confirmationTtlMs: 60_000,
     ...(options.now && { now: options.now }),

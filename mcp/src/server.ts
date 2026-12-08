@@ -5,8 +5,19 @@ import { registerResources } from './resources.ts';
 import { registerReadTools } from './tools/read.ts';
 import { registerWriteTools } from './tools/write.ts';
 
+/**
+ * What the current caller may do. With stdio it comes from the environment
+ * (BOOKSHELF_MCP_READONLY); an HTTP transport would build it from the OAuth token's scopes
+ * (e.g. books:read, books:write) and pass it to the same createServer(), one server per
+ * session, without changing any tool.
+ */
+export interface Policy {
+  canWrite: boolean;
+}
+
 export interface ServerContext {
   backend: LibraryBackend;
+  policy: Policy;
   /** Signs confirmation tokens. */
   secret: Buffer;
   confirmationTtlMs: number;
@@ -17,24 +28,36 @@ export interface ServerContext {
 export const SERVER_NAME = 'bookshelf';
 export const SERVER_VERSION = '0.1.0';
 
-const INSTRUCTIONS = `Gives access to the user's personal book library (the books they own).
+const READ_INSTRUCTIONS = `Gives access to the user's personal book library (the books they own).
 Book ids come from search_books or list_books. Lists return short summaries: call get_book for details.
-The bookshelf://genres and bookshelf://statuses resources list the values filters accept.
+The bookshelf://genres and bookshelf://statuses resources list the values filters accept.`;
+
+const WRITE_INSTRUCTIONS = `
 Write tools (add_book, update_reading_status, add_note_or_rating) work in two steps: the first call
 returns a preview and a confirmationToken. Show the preview to the user and only call again with
 confirm: true and the token once they have approved it. Never confirm on your own initiative.`;
 
+const READ_ONLY_INSTRUCTIONS = `
+This server is in read-only mode: the library can't be changed from here.`;
+
 /** Builds the MCP server, independent of the transport it will be connected to. */
 export function createServer(ctx: ServerContext): McpServer {
-  const { backend } = ctx;
-  const now = ctx.now ?? Date.now;
-  const server = new McpServer({ name: SERVER_NAME, version: SERVER_VERSION }, { instructions: INSTRUCTIONS });
+  const { backend, policy } = ctx;
+  const server = new McpServer(
+    { name: SERVER_NAME, version: SERVER_VERSION },
+    { instructions: READ_INSTRUCTIONS + (policy.canWrite ? WRITE_INSTRUCTIONS : READ_ONLY_INSTRUCTIONS) },
+  );
   registerResources(server, backend);
   registerReadTools(server, backend);
-  registerWriteTools(server, {
-    backend,
-    tokens: new ConfirmationTokens(ctx.secret, ctx.confirmationTtlMs, now),
-    today: () => new Date(now()).toLocaleDateString('en-CA'), // YYYY-MM-DD, local time
-  });
+  // Read-only mode: write tools are not registered at all, so they are neither listed nor callable.
+  if (policy.canWrite) {
+    const now = ctx.now ?? Date.now;
+    registerWriteTools(server, {
+      backend,
+      policy,
+      tokens: new ConfirmationTokens(ctx.secret, ctx.confirmationTtlMs, now),
+      today: () => new Date(now()).toLocaleDateString('en-CA'), // YYYY-MM-DD, local time
+    });
+  }
   return server;
 }

@@ -4,6 +4,8 @@ import { randomBytes } from 'node:crypto';
 export interface Config {
   /** Base address of the bookshelf REST API, the only process that writes the library. */
   apiUrl: string;
+  /** BOOKSHELF_MCP_READONLY=true: write tools are not even registered. */
+  readOnly: boolean;
   /** Key that signs confirmation tokens. Random per process unless given. */
   secret: Buffer;
   /** How long a preview's confirmation token stays valid. */
@@ -27,7 +29,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   return {
     apiUrl: apiUrl.replace(/\/+$/, ''),
+    readOnly: parseBoolean(env['BOOKSHELF_MCP_READONLY'], 'BOOKSHELF_MCP_READONLY'),
     secret: secret ? Buffer.from(secret, 'utf8') : randomBytes(32),
     confirmationTtlMs: 5 * 60 * 1000,
   };
+}
+
+/** Only clear values are accepted: a typo must not silently turn read-only mode off. */
+function parseBoolean(value: string | undefined, name: string): boolean {
+  if (value === undefined || value === '') return false;
+  const v = value.trim().toLowerCase();
+  if (['true', '1', 'yes'].includes(v)) return true;
+  if (['false', '0', 'no'].includes(v)) return false;
+  throw new Error(`${name} must be true or false, got "${value}"`);
 }

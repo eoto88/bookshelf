@@ -20,8 +20,9 @@ try {
 
 const server = createServer({
   backend: new HttpBackend(config.apiUrl),
+  policy: { canWrite: !config.readOnly },
   secret: config.secret,
   confirmationTtlMs: config.confirmationTtlMs,
 });
 await server.connect(new StdioServerTransport());
-log(`ready: API ${config.apiUrl}, writes allowed with confirmation`);
+log(`ready: API ${config.apiUrl}, ${config.readOnly ? 'read-only mode' : 'writes allowed with confirmation'}`);

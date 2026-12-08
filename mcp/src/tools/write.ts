@@ -4,6 +4,7 @@ import { type Book, foldText, READING_STATUSES, type Reading } from '../../../sr
 import type { LibraryBackend, NewBook } from '../backend.ts';
 import type { ConfirmationTokens } from '../confirm.ts';
 import { detail, ratingSchema, STATUS_VALUES } from '../library.ts';
+import type { Policy } from '../server.ts';
 import { defineTool, ToolError } from '../tool.ts';
 import { bookId } from './read.ts';
 
@@ -26,6 +27,7 @@ const TWO_STEP_NOTE =
 export interface WriteContext {
   backend: LibraryBackend;
   tokens: ConfirmationTokens;
+  policy: Policy;
   /** Local date, YYYY-MM-DD. */
   today: () => string;
 }
@@ -42,6 +44,8 @@ async function twoStep(
   preview: Record<string, unknown>,
   apply: () => Promise<Book>,
 ): Promise<{ data: Record<string, unknown>; text?: string }> {
+  // Write tools aren't registered in read-only mode; this guard covers any future path that would reach them.
+  if (!ctx.policy.canWrite) throw new ToolError('The bookshelf is in read-only mode: no changes can be made.');
   const { confirm, confirmationToken, ...params } = args;
 
   if (!confirm) {
