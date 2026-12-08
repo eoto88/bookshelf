@@ -8,3 +8,5 @@ imports
 Dockerfile
 docker-compose.yml
 .env
+mcp
+.github
