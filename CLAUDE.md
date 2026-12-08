@@ -18,6 +18,7 @@ Home library catalogue: Angular 22 app (`src/`), a zero-dependency Node.js API i
 | Type-check the API | `npx tsc -p server/tsconfig.json` |
 | Run the MCP server by hand (needs the API) | `BOOKSHELF_API_URL=http://localhost:3000 node mcp/src/stdio.ts` |
 | Inspect the MCP server | see `docs/mcp-inspector.md` |
+| Re-record the README demo GIF (from `mcp/`, needs Pillow) | `node demo/record.ts && python3 demo/render.py` |
 
 Never start the MCP server with `npm run …` in a client config: npm prints a banner on stdout,
 which corrupts the stdio protocol.

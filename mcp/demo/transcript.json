@@ -1,0 +1,112 @@
+[
+  {
+    "caption": "Ask for something to read",
+    "request": "recommend_from_library { limit: 3 }",
+    "lines": [
+      [
+        "dim",
+        "based on 6 books rated 4★ or more"
+      ],
+      [
+        "text",
+        "1. Le Comte de Monte-Cristo — Alexandre Dumas  (score 7.5)"
+      ],
+      [
+        "dim",
+        "     · By Alexandre Dumas, whose Les Trois Mousquetaires (5★) you liked"
+      ],
+      [
+        "dim",
+        "     · Genre Aventure, among the ones you rate highest"
+      ],
+      [
+        "text",
+        "2. Notre-Dame de Paris — Victor Hugo  (score 7.5)"
+      ],
+      [
+        "dim",
+        "     · By Victor Hugo, whose Les Misérables (5★) you liked"
+      ],
+      [
+        "dim",
+        "     · Genre Roman, among the ones you rate highest"
+      ],
+      [
+        "text",
+        "3. L'Île mystérieuse — Jules Verne  (score 5)"
+      ],
+      [
+        "dim",
+        "     · By Jules Verne, whose Vingt mille lieues sous les mers (4★) you liked"
+      ],
+      [
+        "dim",
+        "     · Genre Aventure, among the ones you rate highest"
+      ]
+    ]
+  },
+  {
+    "caption": "Mark a book as read: first, a preview",
+    "request": "update_reading_status { id: \"tour-du-monde\", status: \"read\" }",
+    "lines": [
+      [
+        "warn",
+        "preview · nothing written yet · “Le Tour du monde en quatre-vingts jours”"
+      ],
+      [
+        "text",
+        "  before  status: reading, startedOn: 2026-11-20"
+      ],
+      [
+        "accent",
+        "  after   status: read, startedOn: 2026-11-20, finishedOn: 2026-12-08"
+      ],
+      [
+        "dim",
+        "  confirmationToken 1796750904847.s6Kt13…  (expires in 5 min)"
+      ]
+    ]
+  },
+  {
+    "caption": "Confirming without the preview’s token is refused",
+    "request": "update_reading_status { id: \"tour-du-monde\", status: \"read\", confirm: true }",
+    "lines": [
+      [
+        "err",
+        "✗ confirm: true needs the confirmationToken of a preview. Call update_reading_status without confirm first, and show the preview to the user."
+      ]
+    ]
+  },
+  {
+    "caption": "Once the user approves: confirm with the token",
+    "request": "update_reading_status { id: \"tour-du-monde\", status: \"read\", confirm: true, confirmationToken: \"179675090484…\" }",
+    "lines": [
+      [
+        "ok",
+        "✓ written · Le Tour du monde en quatre-vingts jours → read, finished 2026-12-08"
+      ]
+    ]
+  },
+  {
+    "caption": "Reading statistics",
+    "request": "reading_stats { top: 3 }",
+    "lines": [
+      [
+        "text",
+        "15 books · 9 read · 3 to read · 0 reading · 1 lent"
+      ],
+      [
+        "text",
+        "read per year   2026: 5   2025: 2   2024: 2"
+      ],
+      [
+        "text",
+        "favorite genres Théâtre (5★), Aventure (4.5★), Roman (4★)"
+      ],
+      [
+        "text",
+        "average rating  4★ over 8 rated books"
+      ]
+    ]
+  }
+]

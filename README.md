@@ -80,9 +80,9 @@ npm run test:mcp     # MCP server (node:test), after npm --prefix mcp install
 
 The [`mcp/`](mcp/) folder holds a [Model Context Protocol](https://modelcontextprotocol.io) server. With it, Claude (in Claude Desktop, Claude Code or any MCP client) can work with the library: find a book, say what you've read this year, suggest what to read next from the books you already own, and record that you finished a book. Every change is shown as a preview first, and is only written after you approve it.
 
-<!-- TODO: record a demo and save it as docs/screenshots/mcp-demo.gif, then replace this comment with:
-![Claude using the bookshelf MCP server](docs/screenshots/mcp-demo.gif)
-Suggested script, in Claude Desktop: "What should I read next?" → "I finished Le Vide yesterday, give it 5 stars" (shows the preview, then the confirmation) → "How many books did I read this year?" -->
+![The bookshelf MCP server answering real calls: recommendations, a reading-status change previewed, refused without its token, then confirmed, and reading statistics](docs/screenshots/mcp-demo.gif)
+
+*Real calls to the MCP server over stdio, on a demo library, from a scripted client (in Claude, the model makes these calls and you approve the preview). Output reformatted for the screen. Re-record with `node demo/record.ts && python3 demo/render.py` in `mcp/`.*
 
 ### Tools
 

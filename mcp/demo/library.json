@@ -1,0 +1,194 @@
+[
+ {
+  "id": "mousquetaires",
+  "title": "Les Trois Mousquetaires",
+  "author": "Alexandre Dumas",
+  "genre": "Aventure",
+  "year": 1844,
+  "addedOn": "2024-01-15T12:00:00.000Z",
+  "history": [],
+  "reading": {
+   "status": "read",
+   "finishedOn": "2025-07-14T12:00:00.000Z",
+   "rating": 5
+  }
+ },
+ {
+  "id": "monte-cristo",
+  "title": "Le Comte de Monte-Cristo",
+  "author": "Alexandre Dumas",
+  "genre": "Aventure",
+  "year": 1844,
+  "addedOn": "2024-01-15T12:00:00.000Z",
+  "history": [],
+  "reading": {
+   "status": "to-read"
+  }
+ },
+ {
+  "id": "vingt-mille",
+  "title": "Vingt mille lieues sous les mers",
+  "author": "Jules Verne",
+  "genre": "Aventure",
+  "year": 1870,
+  "addedOn": "2024-01-15T12:00:00.000Z",
+  "history": [],
+  "reading": {
+   "status": "read",
+   "finishedOn": "2026-03-02T12:00:00.000Z",
+   "rating": 4
+  }
+ },
+ {
+  "id": "ile-mysterieuse",
+  "title": "L'Île mystérieuse",
+  "author": "Jules Verne",
+  "genre": "Aventure",
+  "year": 1875,
+  "addedOn": "2024-01-15T12:00:00.000Z",
+  "history": []
+ },
+ {
+  "id": "tour-du-monde",
+  "title": "Le Tour du monde en quatre-vingts jours",
+  "author": "Jules Verne",
+  "genre": "Aventure",
+  "year": 1872,
+  "addedOn": "2024-01-15T12:00:00.000Z",
+  "history": [],
+  "reading": {
+   "status": "reading",
+   "startedOn": "2026-11-20T12:00:00.000Z"
+  }
+ },
+ {
+  "id": "etranger",
+  "title": "L'Étranger",
+  "author": "Albert Camus",
+  "genre": "Roman",
+  "year": 1942,
+  "addedOn": "2024-01-15T12:00:00.000Z",
+  "history": [],
+  "reading": {
+   "status": "read",
+   "finishedOn": "2024-05-11T12:00:00.000Z",
+   "rating": 3
+  }
+ },
+ {
+  "id": "miserables",
+  "title": "Les Misérables",
+  "author": "Victor Hugo",
+  "genre": "Roman",
+  "year": 1862,
+  "addedOn": "2024-01-15T12:00:00.000Z",
+  "history": [],
+  "reading": {
+   "status": "read",
+   "finishedOn": "2026-01-28T12:00:00.000Z",
+   "rating": 5
+  }
+ },
+ {
+  "id": "notre-dame",
+  "title": "Notre-Dame de Paris",
+  "author": "Victor Hugo",
+  "genre": "Roman",
+  "year": 1831,
+  "addedOn": "2024-01-15T12:00:00.000Z",
+  "history": [],
+  "reading": {
+   "status": "to-read"
+  }
+ },
+ {
+  "id": "chapdelaine",
+  "title": "Maria Chapdelaine",
+  "author": "Louis Hémon",
+  "genre": "Roman",
+  "year": 1913,
+  "addedOn": "2024-01-15T12:00:00.000Z",
+  "history": [],
+  "reading": {
+   "status": "read",
+   "finishedOn": "2026-06-19T12:00:00.000Z",
+   "rating": 4
+  }
+ },
+ {
+  "id": "petit-prince",
+  "title": "Le Petit Prince",
+  "author": "Antoine de Saint-Exupéry",
+  "genre": "Jeunesse",
+  "year": 1943,
+  "addedOn": "2024-01-15T12:00:00.000Z",
+  "history": [],
+  "reading": {
+   "status": "read",
+   "finishedOn": "2024-09-03T12:00:00.000Z",
+   "rating": 4
+  },
+  "loan": {
+   "friend": "Alex",
+   "borrowedOn": "2026-11-02T12:00:00.000Z"
+  }
+ },
+ {
+  "id": "bovary",
+  "title": "Madame Bovary",
+  "author": "Gustave Flaubert",
+  "genre": "Roman",
+  "year": 1857,
+  "addedOn": "2024-01-15T12:00:00.000Z",
+  "history": []
+ },
+ {
+  "id": "horla",
+  "title": "Le Horla",
+  "author": "Guy de Maupassant",
+  "genre": "Fantastique",
+  "year": 1887,
+  "addedOn": "2024-01-15T12:00:00.000Z",
+  "history": [],
+  "reading": {
+   "status": "read",
+   "finishedOn": "2025-10-30T12:00:00.000Z",
+   "rating": 2
+  }
+ },
+ {
+  "id": "germinal",
+  "title": "Germinal",
+  "author": "Émile Zola",
+  "genre": "Roman",
+  "year": 1885,
+  "addedOn": "2024-01-15T12:00:00.000Z",
+  "history": [],
+  "reading": {
+   "status": "to-read"
+  }
+ },
+ {
+  "id": "candide",
+  "title": "Candide",
+  "author": "Voltaire",
+  "genre": "Conte",
+  "year": 1759,
+  "addedOn": "2024-01-15T12:00:00.000Z",
+  "history": []
+ },
+ {
+  "id": "cyrano",
+  "title": "Cyrano de Bergerac",
+  "author": "Edmond Rostand",
+  "genre": "Théâtre",
+  "year": 1897,
+  "addedOn": "2024-01-15T12:00:00.000Z",
+  "history": [],
+  "reading": {
+   "status": "read",
+   "finishedOn": "2026-09-12T12:00:00.000Z",
+   "rating": 5
+  }
+ }
+]
