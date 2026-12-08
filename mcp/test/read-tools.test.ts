@@ -138,4 +138,13 @@ describe('read tools', () => {
       assert.deepEqual(data(await h.call('recommend_from_library', { genre: 'science' })).recommendations.map((r: { id: string }) => r.id), ['fondation']);
     });
   });
+
+  it('serves genres and statuses as resources', async () => {
+    const { resources } = await h.client.listResources();
+    assert.deepEqual(resources.map((r) => r.uri).sort(), ['bookshelf://genres', 'bookshelf://statuses']);
+    const genres = JSON.parse(((await h.client.readResource({ uri: 'bookshelf://genres' })).contents[0] as { text: string }).text);
+    assert.deepEqual(genres.slice(0, 3), [{ genre: 'Roman', count: 2 }, { genre: 'Science-fiction', count: 2 }, { genre: 'Thriller', count: 2 }]); // ties in alphabetical order
+    const statuses = JSON.parse(((await h.client.readResource({ uri: 'bookshelf://statuses' })).contents[0] as { text: string }).text);
+    assert.deepEqual(statuses.readingStatuses.map((s: { value: string }) => s.value), ['to-read', 'reading', 'read', 'unset']);
+  });
 });
