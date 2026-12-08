@@ -1,5 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { LibraryBackend } from './backend.ts';
+import { localDay } from '../../src/app/models/book.ts';
 import { ConfirmationTokens } from './confirm.ts';
 import { registerResources } from './resources.ts';
 import { registerReadTools } from './tools/read.ts';
@@ -59,7 +60,7 @@ export function createServer(ctx: ServerContext): McpServer {
       backend,
       policy,
       tokens: new ConfirmationTokens(ctx.secret, ctx.confirmationTtlMs, now),
-      today: () => new Date(now()).toLocaleDateString('en-CA'), // YYYY-MM-DD, local time
+      today: () => localDay(new Date(now())),
     });
   }
   return server;

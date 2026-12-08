@@ -14,6 +14,9 @@ export interface PastLoan extends Loan {
 export const READING_STATUSES = ['to-read', 'reading', 'read'] as const;
 export type ReadingStatus = (typeof READING_STATUSES)[number];
 
+/** A reading status, or "unset" to remove it. */
+export type StatusChoice = ReadingStatus | 'unset';
+
 export const MIN_RATING = 1;
 export const MAX_RATING = 5;
 
@@ -52,6 +55,58 @@ export interface Book {
 }
 
 export type BookDraft = Omit<Book, 'id' | 'addedOn' | 'loan' | 'history' | 'version'>;
+
+/** A local calendar day as YYYY-MM-DD (not UTC: at 22:00 in Montréal it is still today). */
+export function localDay(date: Date = new Date()): string {
+  return date.toLocaleDateString('en-CA');
+}
+
+/**
+ * A stored day ("2026-12-08", or a full ISO date) as a local Date at midnight.
+ * `new Date("2026-12-08")` would be UTC midnight, the day before in the Americas.
+ */
+export function dayToDate(day: string): Date {
+  const [y, m, d] = day.slice(0, 10).split('-').map(Number);
+  return new Date(y!, m! - 1, d!);
+}
+
+/**
+ * The reading part after a status change, with the same rules everywhere (app and MCP server):
+ * starting a book records today as its start (and drops an earlier finish: it is a re-read),
+ * finishing it records today as its finish, unless dates are given. "unset" only removes the
+ * status. Returns undefined when nothing is left.
+ */
+export function withStatus(
+  previous: Reading | undefined,
+  change: { status: StatusChoice; startedOn?: string | undefined; finishedOn?: string | undefined },
+  today: string,
+): Reading | undefined {
+  const next: Reading = { ...previous };
+  if (change.status === 'unset') delete next.status;
+  else next.status = change.status;
+
+  const startsAgain = change.status === 'reading' && previous?.status !== 'reading';
+  if (change.startedOn) next.startedOn = change.startedOn;
+  else if (startsAgain) next.startedOn = today;
+  if (startsAgain && !change.finishedOn) delete next.finishedOn;
+
+  if (change.finishedOn) next.finishedOn = change.finishedOn;
+  else if (change.status === 'read' && previous?.status !== 'read') next.finishedOn = today;
+
+  return Object.keys(next).length ? next : undefined;
+}
+
+export type ReadingDateProblem = 'startInFuture' | 'finishInFuture' | 'finishBeforeStart';
+
+/** What is wrong with a reading's dates, if anything. */
+export function readingDateProblem(reading: Reading | undefined, today: string): ReadingDateProblem | undefined {
+  const start = reading?.startedOn?.slice(0, 10);
+  const finish = reading?.finishedOn?.slice(0, 10);
+  if (start && start > today) return 'startInFuture';
+  if (finish && finish > today) return 'finishInFuture';
+  if (start && finish && finish < start) return 'finishBeforeStart';
+  return undefined;
+}
 
 /** Lower case, without accents: "Été" is found by typing "ete". Used by every search, in the app and on the server. */
 export function foldText(text: string): string {

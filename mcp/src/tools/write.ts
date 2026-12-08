@@ -1,6 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { type Book, foldText, READING_STATUSES, type Reading } from '../../../src/app/models/book.ts';
+import { type Book, foldText, READING_STATUSES, type Reading, readingDateProblem, type StatusChoice, withStatus } from '../../../src/app/models/book.ts';
 import type { LibraryBackend, NewBook } from '../backend.ts';
 import type { ConfirmationTokens } from '../confirm.ts';
 import { detail, ratingSchema, STATUS_VALUES } from '../library.ts';
@@ -176,32 +176,22 @@ export function registerWriteTools(server: McpServer, ctx: WriteContext): void {
   });
 }
 
-/** The reading part after a status change. Exported for unit tests. */
+/** The reading part after a status change, checked: the rules themselves are shared with the app (book.ts). */
 export function nextReading(
   previous: Reading | undefined,
-  change: { status: (typeof STATUS_VALUES)[number]; startedOn?: string | undefined; finishedOn?: string | undefined },
+  change: { status: StatusChoice; startedOn?: string | undefined; finishedOn?: string | undefined },
   today: string,
 ): Reading | undefined {
-  const next: Reading = { ...previous };
-  if (change.status === 'unset') delete next.status;
-  else next.status = change.status;
-
-  const startsAgain = change.status === 'reading' && previous?.status !== 'reading';
-  if (change.startedOn) next.startedOn = change.startedOn;
-  else if (startsAgain) next.startedOn = today;
-  // A new reading is not finished: an earlier finish date (a re-read) would otherwise come before the new start.
-  if (startsAgain && !change.finishedOn) delete next.finishedOn;
-
-  if (change.finishedOn) next.finishedOn = change.finishedOn;
-  else if (change.status === 'read' && previous?.status !== 'read') next.finishedOn = today;
-
-  for (const [name, value] of [['startedOn', next.startedOn], ['finishedOn', next.finishedOn]] as const) {
-    if (value && value.slice(0, 10) > today) throw new ToolError(`${name} (${value}) is in the future.`);
+  const next = withStatus(previous, change, today);
+  switch (readingDateProblem(next, today)) {
+    case 'startInFuture':
+      throw new ToolError(`startedOn (${next!.startedOn}) is in the future.`);
+    case 'finishInFuture':
+      throw new ToolError(`finishedOn (${next!.finishedOn}) is in the future.`);
+    case 'finishBeforeStart':
+      throw new ToolError(`finishedOn (${next!.finishedOn}) is before startedOn (${next!.startedOn}).`);
   }
-  if (next.startedOn && next.finishedOn && next.finishedOn.slice(0, 10) < next.startedOn.slice(0, 10)) {
-    throw new ToolError(`finishedOn (${next.finishedOn}) is before startedOn (${next.startedOn}).`);
-  }
-  return Object.keys(next).length ? next : undefined;
+  return next;
 }
 
 function withReading(book: Book, reading: Reading | undefined): Book {
