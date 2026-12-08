@@ -10,8 +10,7 @@
   "scripts": {
     "start": "node src/stdio.ts",
     "test": "node --test test/",
-    "typecheck": "tsc -p .",
-    "inspector": "npx @modelcontextprotocol/inspector node src/stdio.ts"
+    "typecheck": "tsc -p ."
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
