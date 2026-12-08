@@ -58,7 +58,7 @@ Open `http://localhost:8080`. Data is stored on the host in `./data/books.json`.
 
 ### Local development
 
-Requires Node.js 24 or later.
+Requires Node.js 26 or later.
 
 ```bash
 npm install
@@ -103,7 +103,7 @@ Two **resources** list the values filters accept: `bookshelf://genres` (genres i
 
 ### Setup
 
-Requires Node.js 24 or later. The MCP server talks to the bookshelf API, so the API must be running (`npm run serveur`, `npm run api`, or Docker).
+Requires Node.js 26 or later. The MCP server talks to the bookshelf API, so the API must be running (`npm run serveur`, `npm run api`, or Docker).
 
 ```bash
 npm --prefix mcp install

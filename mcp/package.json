@@ -5,7 +5,7 @@
   "description": "MCP server that lets Claude search and update the bookshelf library",
   "type": "module",
   "engines": {
-    "node": ">=24"
+    "node": ">=26"
   },
   "scripts": {
     "start": "node src/stdio.ts",
