@@ -9,7 +9,7 @@ A self-hosted web app to catalogue a home library and keep track of the books le
 ![Node.js](https://img.shields.io/badge/Node.js-zero%20dependency%20API-5fa04e?logo=nodedotjs&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-compose-2496ed?logo=docker&logoColor=white)
 ![MCP](https://img.shields.io/badge/MCP-server-d97757)
-![Tests](https://img.shields.io/badge/tests-Vitest%20%2B%20node%3Atest-6e9f18)
+[![CI](https://github.com/eoto88/bookshelf/actions/workflows/ci.yml/badge.svg)](https://github.com/eoto88/bookshelf/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
 ![Table view](docs/screenshots/table.png)

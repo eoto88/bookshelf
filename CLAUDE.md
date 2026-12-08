@@ -20,6 +20,9 @@ Home library catalogue: Angular 22 app (`src/`), a zero-dependency Node.js API i
 | Inspect the MCP server | see `docs/mcp-inspector.md` |
 | Re-record the README demo GIF (from `mcp/`, needs Pillow) | `node demo/record.ts && python3 demo/render.py` |
 
+CI (`.github/workflows/ci.yml`) runs all of the above on Node 24 and 26, and builds the Docker
+images, on every push to `main` and every pull request. Actions are pinned to a commit SHA.
+
 Never start the MCP server with `npm run …` in a client config: npm prints a banner on stdout,
 which corrupts the stdio protocol.
 
