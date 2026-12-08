@@ -47,6 +47,9 @@ which corrupts the stdio protocol.
   messages that tell the model what to do next.
 - Nothing may be written to stdout. Logs go to stderr; personal text (notes, comments,
   borrowers) is redacted in `audit.ts`.
+- `docs/security.md` is the threat model: update it when a tool, a protection or a known risk
+  changes. Book content returned to the model is untrusted (see `isSuspicious()` and the
+  200-character clipping in `library.ts`).
 - Tests run against the real API on a free port (`mcp/test/helpers.ts`), never against `data/`.
 
 ## Conventions
