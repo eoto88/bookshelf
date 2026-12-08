@@ -62,10 +62,15 @@ export async function startApi(books: Book[] = FIXTURE): Promise<{ url: string; 
 }
 
 /** API + MCP server + MCP client, connected in memory. */
-export async function startHarness(options: { books?: Book[] } = {}): Promise<Harness> {
+export async function startHarness(options: { books?: Book[]; secret?: Buffer; now?: () => number } = {}): Promise<Harness> {
   const api = await startApi(options.books);
   const backend = new HttpBackend(api.url);
-  const server = createMcpServer({ backend });
+  const server = createMcpServer({
+    backend,
+    secret: options.secret ?? Buffer.alloc(32, 7),
+    confirmationTtlMs: 60_000,
+    ...(options.now && { now: options.now }),
+  });
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   await server.connect(serverSide);
   const client = new Client({ name: 'test', version: '1.0.0' });

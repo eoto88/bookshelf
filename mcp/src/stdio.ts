@@ -18,6 +18,10 @@ try {
   process.exit(1);
 }
 
-const server = createServer({ backend: new HttpBackend(config.apiUrl) });
+const server = createServer({
+  backend: new HttpBackend(config.apiUrl),
+  secret: config.secret,
+  confirmationTtlMs: config.confirmationTtlMs,
+});
 await server.connect(new StdioServerTransport());
-log(`ready: API ${config.apiUrl}`);
+log(`ready: API ${config.apiUrl}, writes allowed with confirmation`);
