@@ -48,6 +48,11 @@ export interface Book {
 
 export type BookDraft = Omit<Book, 'id' | 'addedOn' | 'loan' | 'history'>;
 
+/** Lower case, without accents: "Été" is found by typing "ete". Used by every search, in the app and on the server. */
+export function foldText(text: string): string {
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+}
+
 export function isOverdue(book: Book, today = new Date()): boolean {
   if (!book.loan?.dueDate) return false;
   const due = new Date(book.loan.dueDate);

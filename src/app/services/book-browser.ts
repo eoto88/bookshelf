@@ -1,7 +1,7 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { Sort } from '@angular/material/sort';
 import { compareValues } from '../collation';
-import { Book, isOverdue } from '../models/book';
+import { Book, foldText as fold, isOverdue } from '../models/book';
 import { BookStore } from './book-store';
 
 export type StatusFilter = 'all' | 'available' | 'lent' | 'overdue';
@@ -14,9 +14,6 @@ export interface Shelf {
 
 const VIEW_KEY = 'bookshelf.view';
 export const NO_LOCATION = 'Sans emplacement';
-
-/** Lower case, without accents: "Été" is found by typing "ete". */
-const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 export function matchesFilter(book: Book, query: string, status: StatusFilter): boolean {
   const statusOk =
