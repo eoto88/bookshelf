@@ -3,7 +3,8 @@ import { stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname, join, normalize as normalizePath } from 'node:path';
 import { COVERS_PATH, CoverStore, isLocalCover } from './covers.ts';
-import { type Book, BookDb, DbError } from './db.ts';
+import { type Book, BookDb } from './db.ts';
+import { ApiError, errorBody } from './errors.ts';
 import { searchGoogleBooks } from './google-books.ts';
 
 const MAX_BODY = 10 * 1024 * 1024; // 10 Mo, large enough for thousands of books
@@ -57,14 +58,14 @@ export function createHandler(db: BookDb, covers: CoverStore, options: HandlerOp
       } else if (staticDir && (req.method === 'GET' || req.method === 'HEAD')) {
         await serveStatic(staticDir, url.pathname, res);
       } else {
-        send(res, 404, { error: 'Introuvable' });
+        send(res, 404, errorBody('notFound'));
       }
     } catch (e) {
-      if (e instanceof DbError) {
-        send(res, e.status, { error: e.message });
+      if (e instanceof ApiError) {
+        send(res, e.status, errorBody(e.code, e.params));
       } else {
         console.error(e);
-        send(res, 500, { error: 'Erreur interne du serveur' });
+        send(res, 500, errorBody('internalError'));
       }
     }
   };
@@ -75,13 +76,13 @@ async function handleApi(db: BookDb, covers: CoverStore, req: IncomingMessage, r
 
   if (path.startsWith(COVERS_PATH)) {
     if (method !== 'GET' && method !== 'HEAD') return notAllowed(res, 'GET');
-    if (!(await covers.serve(path.slice(COVERS_PATH.length), res))) send(res, 404, { error: 'Couverture introuvable' });
+    if (!(await covers.serve(path.slice(COVERS_PATH.length), res))) send(res, 404, errorBody('coverNotFound'));
     return;
   }
 
   const [, , resource, rawId, sub, extra] = path.split('/');
   const id = rawId ? decodeURIComponent(rawId) : undefined;
-  if (resource !== 'books' || extra !== undefined) return send(res, 404, { error: 'Introuvable' });
+  if (resource !== 'books' || extra !== undefined) return send(res, 404, errorBody('notFound'));
 
   if (id === undefined || id === '') {
     if (method === 'GET') return send(res, 200, db.list());
@@ -95,24 +96,24 @@ async function handleApi(db: BookDb, covers: CoverStore, req: IncomingMessage, r
   if (sub === 'cover') {
     if (method !== 'PUT') return notAllowed(res, 'PUT');
     const body = (await readJson(req)) as { url?: unknown } | null;
-    if (typeof body?.url !== 'string') throw new DbError(400, 'Champ « url » manquant');
-    if (!db.get(id)) throw new DbError(404, 'Livre introuvable');
+    if (typeof body?.url !== 'string') throw new ApiError(400, 'urlMissing');
+    if (!db.get(id)) throw new ApiError(404, 'bookNotFound');
     const saved = await covers.download(id, body.url);
     const book = db.get(id);
     if (!book) {
       await covers.remove(saved.url); // deleted while downloading
-      throw new DbError(404, 'Livre introuvable');
+      throw new ApiError(404, 'bookNotFound');
     }
     const previous = book.coverUrl;
     const updated = await db.replace(id, { ...book, coverUrl: saved.url, coverSource: body.url, coverWidth: saved.width });
     await covers.remove(previous);
     return send(res, 200, updated);
   }
-  if (sub !== undefined) return send(res, 404, { error: 'Introuvable' });
+  if (sub !== undefined) return send(res, 404, errorBody('notFound'));
 
   if (method === 'GET') {
     const book = db.get(id);
-    return book ? send(res, 200, book) : send(res, 404, { error: 'Livre introuvable' });
+    return book ? send(res, 200, book) : send(res, 404, errorBody('bookNotFound'));
   }
   if (method === 'PUT') {
     const previous = db.get(id);
@@ -138,19 +139,19 @@ async function handleApi(db: BookDb, covers: CoverStore, req: IncomingMessage, r
 
 async function readJson(req: IncomingMessage): Promise<unknown> {
   if (!req.headers['content-type']?.includes('application/json')) {
-    throw new DbError(415, 'Le corps doit être en JSON (Content-Type: application/json)');
+    throw new ApiError(415, 'jsonRequired');
   }
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > MAX_BODY) throw new DbError(413, 'Requête trop volumineuse');
+    if (size > MAX_BODY) throw new ApiError(413, 'bodyTooLarge');
     chunks.push(chunk);
   }
   try {
     return JSON.parse(Buffer.concat(chunks).toString('utf8'));
   } catch {
-    throw new DbError(400, 'JSON invalide');
+    throw new ApiError(400, 'invalidJson');
   }
 }
 
@@ -161,14 +162,14 @@ function send(res: ServerResponse, status: number, body: unknown): void {
 
 function notAllowed(res: ServerResponse, allow: string): void {
   res.setHeader('Allow', allow);
-  send(res, 405, { error: 'Méthode non permise' });
+  send(res, 405, errorBody('methodNotAllowed'));
 }
 
 /** Serves the built app; unknown paths fall back to index.html so client-side routes work. */
 async function serveStatic(root: string, pathname: string, res: ServerResponse): Promise<void> {
   const safe = normalizePath(decodeURIComponent(pathname)).replace(/^(\.\.[/\\])+/, '');
   let file = join(root, safe);
-  if (!file.startsWith(root)) return send(res, 403, { error: 'Interdit' });
+  if (!file.startsWith(root)) return send(res, 403, errorBody('forbidden'));
   const info = await stat(file).catch(() => undefined);
   if (!info?.isFile()) file = join(root, 'index.html');
   const isIndex = file.endsWith('index.html');

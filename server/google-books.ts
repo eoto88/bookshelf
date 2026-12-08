@@ -1,3 +1,4 @@
+import { errorBody } from './errors.ts';
 import type { ServerResponse } from 'node:http';
 
 const VOLUMES = 'https://www.googleapis.com/books/v1/volumes';
@@ -19,14 +20,14 @@ export async function searchGoogleBooks(
     const value = params.get(name);
     if (value !== null) query.set(name, value);
   }
-  if (!query.get('q')) return reply(res, 400, { error: 'Paramètre « q » manquant' });
+  if (!query.get('q')) return reply(res, 400, errorBody('queryMissing'));
   if (options.apiKey) query.set('key', options.apiKey);
 
   let upstream: Response;
   try {
     upstream = await (options.fetch ?? fetch)(`${VOLUMES}?${query}`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
   } catch {
-    return reply(res, 502, { error: 'Google Books injoignable' });
+    return reply(res, 502, errorBody('googleUnreachable'));
   }
   const body = await upstream.text();
   res.writeHead(upstream.status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });

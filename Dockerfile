@@ -6,7 +6,7 @@ WORKDIR /app
 ENV NODE_ENV=production PORT=3000 HOST=0.0.0.0 DATA_FILE=/app/data/books.json
 COPY server/ ./server/
 # Only types are imported from here; kept so the sources match the repository.
-COPY src/app/models/book.ts ./src/app/models/book.ts
+COPY src/app/models/book.ts src/app/models/api-error.ts ./src/app/models/
 RUN mkdir -p /app/data && chown node:node /app/data
 USER node
 EXPOSE 3000

@@ -3,7 +3,7 @@ import { createReadStream } from 'node:fs';
 import { mkdir, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import type { ServerResponse } from 'node:http';
 import { join } from 'node:path';
-import { DbError } from './db.ts';
+import { ApiError } from './errors.ts';
 
 /** Public path under which saved covers are served. */
 export const COVERS_PATH = '/api/covers/';
@@ -128,7 +128,7 @@ export class CoverStore {
   private async fetchCover(url: string): Promise<{ data: Uint8Array; type: ImageType; width?: number }> {
     const data = await this.fetchImage(url);
     const type = sniffImage(data);
-    if (!type) throw new DbError(422, "Le fichier téléchargé n'est pas une image JPEG, PNG ou WebP");
+    if (!type) throw new ApiError(422, 'notAnImage');
     return { data, type, width: imageWidth(data) };
   }
 
@@ -159,9 +159,9 @@ export class CoverStore {
   private async fetchImage(address: string): Promise<Uint8Array> {
     let url = parseUrl(address);
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-      if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new DbError(400, 'Adresse de couverture invalide');
+      if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new ApiError(400, 'invalidCoverUrl');
       if (!this.isAllowedHost(url.hostname)) {
-        throw new DbError(400, `Site non autorisé pour les couvertures : ${url.hostname}`);
+        throw new ApiError(400, 'hostNotAllowed', { host: url.hostname });
       }
       let res: Response;
       try {
@@ -171,17 +171,17 @@ export class CoverStore {
           headers: { 'User-Agent': 'Bookshelf/1.0', Accept: 'image/*' },
         });
       } catch {
-        throw new DbError(502, `Impossible de joindre ${url.hostname}`);
+        throw new ApiError(502, 'hostUnreachable', { host: url.hostname });
       }
       if (res.status >= 300 && res.status < 400 && res.headers.get('location')) {
         url = parseUrl(res.headers.get('location')!, url);
         continue;
       }
-      if (!res.ok || !res.body) throw new DbError(502, `${url.hostname} a répondu ${res.status}`);
-      if (Number(res.headers.get('content-length') ?? 0) > MAX_SIZE) throw new DbError(413, 'Image trop volumineuse (5 Mo maximum)');
+      if (!res.ok || !res.body) throw new ApiError(502, 'hostResponded', { host: url.hostname, status: res.status });
+      if (Number(res.headers.get('content-length') ?? 0) > MAX_SIZE) throw new ApiError(413, 'imageTooLarge', { maxMb: MAX_SIZE / 1024 / 1024 });
       return readLimited(res.body);
     }
-    throw new DbError(502, 'Trop de redirections');
+    throw new ApiError(502, 'tooManyRedirects');
   }
 }
 
@@ -190,7 +190,7 @@ async function readLimited(body: ReadableStream<Uint8Array>): Promise<Uint8Array
   let size = 0;
   for await (const chunk of body) {
     size += chunk.length;
-    if (size > MAX_SIZE) throw new DbError(413, 'Image trop volumineuse (5 Mo maximum)');
+    if (size > MAX_SIZE) throw new ApiError(413, 'imageTooLarge', { maxMb: MAX_SIZE / 1024 / 1024 });
     chunks.push(chunk);
   }
   return Buffer.concat(chunks);
@@ -200,7 +200,7 @@ function parseUrl(value: string, base?: URL): URL {
   try {
     return new URL(value, base);
   } catch {
-    throw new DbError(400, 'Adresse de couverture invalide');
+    throw new ApiError(400, 'invalidCoverUrl');
   }
 }
 

@@ -1,4 +1,5 @@
 import type { Messages } from '../i18n/messages';
+import type { ApiErrorBody } from '../models/api-error';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
@@ -41,7 +42,9 @@ export class BookApi {
 export function describeError(e: unknown, t: Messages): string {
   if (e instanceof HttpErrorResponse) {
     if (e.status === 0) return t.serverUnreachable;
-    if (typeof e.error?.error === 'string') return e.error.error;
+    const body = e.error as Partial<ApiErrorBody> | null;
+    if (body?.code && body.code in t.apiErrors) return t.apiErrors[body.code](body.params ?? {});
+    if (typeof body?.error === 'string') return body.error;
     return t.httpError(e.status);
   }
   return e instanceof Error ? e.message : String(e);

@@ -113,6 +113,15 @@ describe('API /api/books', () => {
     await call('DELETE', '/api/books/dup');
   });
 
+  it('describes errors with a code the app can translate', async () => {
+    assert.deepEqual((await call('POST', '/api/books', { title: 'X', year: 'deux mille' })).body, {
+      error: 'Invalid field "year"',
+      code: 'invalidField',
+      params: { field: 'year' },
+    });
+    assert.deepEqual((await call('GET', '/api/books/nope')).body, { error: 'Book not found', code: 'bookNotFound' });
+  });
+
   it('imports a list, skipping books already on the shelf', async () => {
     await call('POST', '/api/books', { title: 'Dune', author: 'Frank Herbert' });
     const result = await call('POST', '/api/books/import', [

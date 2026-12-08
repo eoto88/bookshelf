@@ -2,17 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, copyFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { Book } from '../src/app/models/book.ts';
+import { ApiError } from './errors.ts';
 
 export type { Book };
 
-/** Thrown for requests that would break the data (bad input, duplicate id, …). */
-export class DbError extends Error {
-  readonly status: number;
-  constructor(status: number, message: string) {
-    super(message);
-    this.status = status;
-  }
-}
 
 const dedupeKey = (b: { title: string; author?: string }) =>
   `${b.title.trim().toLowerCase()}|${(b.author ?? '').trim().toLowerCase()}`;
@@ -36,7 +29,7 @@ export class BookDb {
     const db = new BookDb(file);
     try {
       const parsed = JSON.parse(await readFile(file, 'utf8'));
-      if (!Array.isArray(parsed)) throw new Error(`${file} ne contient pas une liste`);
+      if (!Array.isArray(parsed)) throw new Error(`${file} does not contain a list`);
       db.books = parsed;
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
@@ -56,7 +49,7 @@ export class BookDb {
 
   async create(input: unknown): Promise<Book> {
     const book = normalize(input);
-    if (this.get(book.id)) throw new DbError(409, `Un livre avec l'id ${book.id} existe déjà`);
+    if (this.get(book.id)) throw new ApiError(409, 'duplicateId', { id: book.id });
     this.books.push(book);
     await this.save();
     return book;
@@ -64,7 +57,7 @@ export class BookDb {
 
   async replace(id: string, input: unknown): Promise<Book> {
     const index = this.books.findIndex((b) => b.id === id);
-    if (index < 0) throw new DbError(404, 'Livre introuvable');
+    if (index < 0) throw new ApiError(404, 'bookNotFound');
     const book = normalize({ ...(input as object), id });
     this.books[index] = book;
     await this.save();
@@ -73,14 +66,14 @@ export class BookDb {
 
   async remove(id: string): Promise<void> {
     const index = this.books.findIndex((b) => b.id === id);
-    if (index < 0) throw new DbError(404, 'Livre introuvable');
+    if (index < 0) throw new ApiError(404, 'bookNotFound');
     this.books.splice(index, 1);
     await this.save();
   }
 
   /** Adds many books at once, skipping those already present (same id, or same title and author). */
   async import(input: unknown): Promise<{ added: Book[]; skipped: number }> {
-    if (!Array.isArray(input)) throw new DbError(400, 'Le corps doit être une liste de livres');
+    if (!Array.isArray(input)) throw new ApiError(400, 'bodyNotList');
     const ids = new Set(this.books.map((b) => b.id));
     const keys = new Set(this.books.map(dedupeKey));
     const added: Book[] = [];
@@ -119,18 +112,18 @@ const optionalStrings = ['isbn', 'publisher', 'coverUrl', 'coverSource', 'genre'
 
 /** Checks the shape of a book coming from a client and fills in what the server owns. */
 export function normalize(input: unknown): Book {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new DbError(400, 'Livre invalide');
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new ApiError(400, 'invalidBook');
   const raw = input as Record<string, unknown>;
-  if (typeof raw['title'] !== 'string' || !raw['title'].trim()) throw new DbError(400, 'Le titre est obligatoire');
-  if (raw['author'] !== undefined && typeof raw['author'] !== 'string') throw new DbError(400, 'Auteur invalide');
+  if (typeof raw['title'] !== 'string' || !raw['title'].trim()) throw new ApiError(400, 'titleRequired');
+  if (raw['author'] !== undefined && typeof raw['author'] !== 'string') throw new ApiError(400, 'invalidField', { field: 'author' });
   for (const key of optionalStrings) {
-    if (raw[key] !== undefined && raw[key] !== null && typeof raw[key] !== 'string') throw new DbError(400, `Champ « ${key} » invalide`);
+    if (raw[key] !== undefined && raw[key] !== null && typeof raw[key] !== 'string') throw new ApiError(400, 'invalidField', { field: key });
   }
-  if (raw['year'] !== undefined && raw['year'] !== null && !Number.isInteger(raw['year'])) throw new DbError(400, 'Année invalide');
-  if (raw['coverWidth'] !== undefined && raw['coverWidth'] !== null && !Number.isInteger(raw['coverWidth'])) throw new DbError(400, 'Largeur de couverture invalide');
-  if (raw['loan'] !== undefined && raw['loan'] !== null && !isLoan(raw['loan'])) throw new DbError(400, 'Prêt invalide');
+  if (raw['year'] !== undefined && raw['year'] !== null && !Number.isInteger(raw['year'])) throw new ApiError(400, 'invalidField', { field: 'year' });
+  if (raw['coverWidth'] !== undefined && raw['coverWidth'] !== null && !Number.isInteger(raw['coverWidth'])) throw new ApiError(400, 'invalidField', { field: 'coverWidth' });
+  if (raw['loan'] !== undefined && raw['loan'] !== null && !isLoan(raw['loan'])) throw new ApiError(400, 'invalidField', { field: 'loan' });
   if (raw['history'] !== undefined && (!Array.isArray(raw['history']) || !raw['history'].every(isLoan))) {
-    throw new DbError(400, 'Historique invalide');
+    throw new ApiError(400, 'invalidField', { field: 'history' });
   }
   const id = typeof raw['id'] === 'string' && raw['id'].trim() ? raw['id'].trim().slice(0, 100) : randomUUID();
 

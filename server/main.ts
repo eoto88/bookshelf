@@ -19,10 +19,10 @@ const server = createServer(createHandler(db, covers, {
 }));
 
 server.listen(port, host, () => {
-  console.log(`API de la bibliothèque : http://localhost:${port}/api/books`);
-  console.log(`Données : ${dataFile} (${db.list().length} livres)`);
-  console.log(`Google Books : ${process.env['GOOGLE_BOOKS_API_KEY'] ? 'clé d\'API configurée' : 'sans clé (quota anonyme partagé)'}`);
-  if (serveApp) console.log(`Application : http://localhost:${port}/ (version compilée)`);
+  console.log(`Library API: http://localhost:${port}/api/books`);
+  console.log(`Data: ${dataFile} (${db.list().length} books)`);
+  console.log(`Google Books: ${process.env['GOOGLE_BOOKS_API_KEY'] ? 'API key configured' : 'no key (shared anonymous quota)'}`);
+  if (serveApp) console.log(`App: http://localhost:${port}/ (production build)`);
 });
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
