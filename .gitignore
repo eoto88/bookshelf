@@ -48,3 +48,6 @@ Thumbs.db
 # Imports personnels (seul l’exemple est publié)
 /imports/*
 !/imports/exemple.json
+
+# MCP server
+/mcp/node_modules
