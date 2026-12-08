@@ -14,9 +14,9 @@
   <mat-menu #menu="matMenu">
     <button mat-menu-item (click)="exportBooks()"><mat-icon>download</mat-icon>Exporter (JSON)</button>
     <button mat-menu-item (click)="fileInput.click()"><mat-icon>upload</mat-icon>Importer (JSON)</button>
-    @if (store.remoteCovers().length; as n) {
+    @if (store.coversToFetch().length; as n) {
       <button mat-menu-item [disabled]="!!coverProgress()" (click)="cacheCovers()">
-        <mat-icon>photo_library</mat-icon>Enregistrer les couvertures ({{ n }})
+        <mat-icon>photo_library</mat-icon>Couvertures en haute qualité ({{ n }})
       </button>
     }
   </mat-menu>
@@ -26,16 +26,16 @@
 <main [class.compact]="compact()">
   <section class="stats" aria-label="Statistiques">
     @let s = store.stats();
-    <button class="plaque" [class.active]="status() === 'all'" [attr.aria-pressed]="status() === 'all'" (click)="status.set('all')">
+    <button class="plaque" [class.active]="browser.status() === 'all'" [attr.aria-pressed]="browser.status() === 'all'" (click)="browser.status.set('all')">
       <span class="value">{{ s.total }}</span><span class="label">Livres</span>
     </button>
-    <button class="plaque" [class.active]="status() === 'available'" [attr.aria-pressed]="status() === 'available'" (click)="status.set('available')">
+    <button class="plaque" [class.active]="browser.status() === 'available'" [attr.aria-pressed]="browser.status() === 'available'" (click)="browser.status.set('available')">
       <span class="value">{{ s.available }}</span><span class="label">Sur l'étagère</span>
     </button>
-    <button class="plaque" [class.active]="status() === 'lent'" [attr.aria-pressed]="status() === 'lent'" (click)="status.set('lent')">
+    <button class="plaque" [class.active]="browser.status() === 'lent'" [attr.aria-pressed]="browser.status() === 'lent'" (click)="browser.status.set('lent')">
       <span class="value">{{ s.lent }}</span><span class="label">Prêtés</span>
     </button>
-    <button class="plaque" [class.alert]="s.overdue > 0" [class.active]="status() === 'overdue'" [attr.aria-pressed]="status() === 'overdue'" (click)="status.set('overdue')">
+    <button class="plaque" [class.alert]="s.overdue > 0" [class.active]="browser.status() === 'overdue'" [attr.aria-pressed]="browser.status() === 'overdue'" (click)="browser.status.set('overdue')">
       <span class="value">{{ s.overdue }}</span><span class="label">En retard</span>
     </button>
   </section>
@@ -44,29 +44,36 @@
     <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search">
       <mat-icon matPrefix>search</mat-icon>
       <mat-label>Rechercher un titre, un auteur, un genre, un ami…</mat-label>
-      <input matInput [ngModel]="search()" (ngModelChange)="search.set($event)" />
-      @if (search()) {
-        <button matSuffix mat-icon-button aria-label="Effacer" (click)="search.set('')"><mat-icon>close</mat-icon></button>
+      <input matInput [ngModel]="browser.search()" (ngModelChange)="browser.search.set($event)" />
+      @if (browser.search()) {
+        <button matSuffix mat-icon-button aria-label="Effacer" (click)="browser.search.set('')"><mat-icon>close</mat-icon></button>
       }
     </mat-form-field>
-    <mat-button-toggle-group [value]="status()" (change)="status.set($event.value)" aria-label="Filtrer par statut">
+    <mat-button-toggle-group [value]="browser.status()" (change)="browser.status.set($event.value)" aria-label="Filtrer par statut">
       <mat-button-toggle value="all">Tous</mat-button-toggle>
       <mat-button-toggle value="available">Disponibles</mat-button-toggle>
       <mat-button-toggle value="lent">Prêtés</mat-button-toggle>
       <mat-button-toggle value="overdue">En retard</mat-button-toggle>
     </mat-button-toggle-group>
-    <button mat-flat-button (click)="addBook()"><mat-icon>add</mat-icon>Ajouter un livre</button>
+    <mat-button-toggle-group class="views" [value]="browser.view()" (change)="browser.view.set($event.value)" aria-label="Affichage">
+      <mat-button-toggle value="table" matTooltip="Tableau" aria-label="Tableau"><mat-icon>table_rows</mat-icon></mat-button-toggle>
+      <mat-button-toggle value="shelf" matTooltip="Étagère" aria-label="Étagère"><mat-icon>shelves</mat-icon></mat-button-toggle>
+    </mat-button-toggle-group>
+    <button mat-flat-button class="add" (click)="actions.add()"><mat-icon>add</mat-icon>Ajouter un livre</button>
   </section>
 
   <div class="bookcase">
-  <div class="table-wrap">
-    <table mat-table [dataSource]="dataSource" matSort matSortActive="title" matSortDirection="asc">
+  <div class="interior" [class.shelf-mode]="browser.view() === 'shelf'">
+  @if (browser.view() === 'shelf') {
+    <app-shelf-view />
+  } @else {
+    <table mat-table [dataSource]="dataSource" matSort [matSortActive]="browser.sort().active" [matSortDirection]="browser.sort().direction" (matSortChange)="browser.sort.set($event)">
       <ng-container matColumnDef="title">
         <th mat-header-cell *matHeaderCellDef mat-sort-header>Titre</th>
         <td mat-cell *matCellDef="let b" class="title-cell">
           @let sp = spine(b);
-          <span class="spine" [class.missing]="!!b.loan" [style.--spine-color]="sp.color" [style.--spine-height.%]="sp.height" aria-hidden="true"></span>
-          <button class="link" (click)="showDetails(b)">{{ b.title }}</button>
+          <span #spineEl class="spine" [class.missing]="!!b.loan" [attr.data-spine]="b.id" [style.--spine-color]="sp.color" [style.--spine-height.%]="sp.height" aria-hidden="true"></span>
+          <button class="link" (click)="nav.open(b, spineEl)">{{ b.title }}</button>
           @if (b.year) { <span class="muted"> ({{ b.year }})</span> }
           @if (compact()) {
             <div class="sub">{{ b.author }}@if (b.location) { · {{ b.location }} }</div>
@@ -106,15 +113,15 @@
         <td mat-cell *matCellDef="let b" class="actions">
           @if (b.loan) {
             @if (compact()) {
-              <button mat-icon-button (click)="returnBook(b)" matTooltip="Rendu" aria-label="Rendu"><mat-icon>assignment_return</mat-icon></button>
+              <button mat-icon-button (click)="actions.giveBack(b)" matTooltip="Rendu" aria-label="Rendu"><mat-icon>assignment_return</mat-icon></button>
             } @else {
-              <button mat-stroked-button (click)="returnBook(b)"><mat-icon>assignment_return</mat-icon>Rendu</button>
+              <button mat-stroked-button (click)="actions.giveBack(b)"><mat-icon>assignment_return</mat-icon>Rendu</button>
             }
           } @else {
             @if (compact()) {
-              <button mat-icon-button (click)="lendBook(b)" matTooltip="Prêter" aria-label="Prêter"><mat-icon>handshake</mat-icon></button>
+              <button mat-icon-button (click)="actions.lend(b)" matTooltip="Prêter" aria-label="Prêter"><mat-icon>handshake</mat-icon></button>
             } @else {
-              <button mat-stroked-button (click)="lendBook(b)"><mat-icon>handshake</mat-icon>Prêter</button>
+              <button mat-stroked-button (click)="actions.lend(b)"><mat-icon>handshake</mat-icon>Prêter</button>
             }
           }
           <button mat-icon-button [matMenuTriggerFor]="rowMenu" [matMenuTriggerData]="{ b }" aria-label="Plus d'actions">
@@ -132,17 +139,21 @@
       </tr>
     </table>
     <mat-paginator [pageSizeOptions]="[10, 25, 50, 100]" [pageSize]="25" showFirstLastButtons />
+  }
   </div>
   </div>
 
   <mat-menu #rowMenu="matMenu">
     <ng-template matMenuContent let-b="b">
-      <button mat-menu-item (click)="showDetails(b)"><mat-icon>info</mat-icon>Détails et historique</button>
-      <button mat-menu-item (click)="editBook(b)"><mat-icon>edit</mat-icon>Modifier</button>
+      <button mat-menu-item (click)="nav.open(b)"><mat-icon>auto_stories</mat-icon>Voir la fiche</button>
+      <button mat-menu-item (click)="actions.edit(b)"><mat-icon>edit</mat-icon>Modifier</button>
+      <button mat-menu-item (click)="actions.lookUp(b)"><mat-icon>travel_explore</mat-icon>Rechercher en ligne</button>
       <button mat-menu-item (click)="deleteBook(b)"><mat-icon>delete</mat-icon>Supprimer</button>
     </ng-template>
   </mat-menu>
 </main>
+
+<router-outlet />
 
 <ng-template #coverSnack>
   @if (coverProgress(); as p) {

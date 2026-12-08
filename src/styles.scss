@@ -81,3 +81,49 @@ body {
     radial-gradient(ellipse at 100% 100%, light-dark(rgba(150, 100, 40, 0.12), rgba(0, 0, 0, 0.25)), transparent 60%);
   border: 1px solid light-dark(rgba(120, 80, 40, 0.25), rgba(255, 220, 170, 0.08));
 }
+
+// ── Book viewer transitions (see viewer/viewer-nav.ts) ──────────────────────
+// html[data-motion] says which way we are going while the browser animates between two states.
+// "book-cover" is the cover (or the spine it comes from), "book-info" the card beside it.
+::view-transition-group(book-cover) {
+  animation-duration: 0.5s;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+::view-transition-old(book-cover),
+::view-transition-new(book-cover) { height: 100%; } // the spine stretches into the cover
+
+// Open: the spine comes off the shelf and turns to show its cover.
+html[data-motion='open']::view-transition-old(book-cover) { animation: 0.18s ease-in both vt-fade-out; }
+html[data-motion='open']::view-transition-new(book-cover) { animation: 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both vt-turn-in; }
+html[data-motion='open']::view-transition-new(book-info) { animation: 0.45s 0.1s cubic-bezier(0.2, 0.8, 0.2, 1) both vt-rise; }
+
+// Close: the cover turns back into its spine.
+html[data-motion='close']::view-transition-old(book-cover) { animation: 0.4s ease-in both vt-turn-out; }
+html[data-motion='close']::view-transition-new(book-cover) { animation: 0.25s 0.2s ease-out both vt-fade-in; }
+
+// Next / previous: the book slides away to one side, the next one comes from the other.
+html[data-motion='next']::view-transition-old(book-cover) { animation: 0.32s cubic-bezier(0.4, 0, 0.6, 1) both vt-out-left; }
+html[data-motion='next']::view-transition-new(book-cover) { animation: 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both vt-in-right; }
+html[data-motion='prev']::view-transition-old(book-cover) { animation: 0.32s cubic-bezier(0.4, 0, 0.6, 1) both vt-out-right; }
+html[data-motion='prev']::view-transition-new(book-cover) { animation: 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both vt-in-left; }
+html[data-motion='next']::view-transition-old(book-info),
+html[data-motion='prev']::view-transition-old(book-info) { animation: 0.14s ease-in both vt-fade-out; }
+html[data-motion='next']::view-transition-new(book-info),
+html[data-motion='prev']::view-transition-new(book-info) { animation: 0.3s 0.14s ease-out both vt-fade-in; }
+
+@keyframes vt-fade-in { from { opacity: 0; } }
+@keyframes vt-fade-out { to { opacity: 0; } }
+@keyframes vt-turn-in { from { transform: perspective(900px) rotateY(-75deg); opacity: 0.4; } }
+@keyframes vt-turn-out { to { transform: perspective(900px) rotateY(-75deg); opacity: 0; } }
+@keyframes vt-rise { from { transform: translateY(24px); opacity: 0; } }
+@keyframes vt-out-left { to { transform: perspective(900px) translateX(-45%) rotateY(35deg) scale(0.85); opacity: 0; } }
+@keyframes vt-out-right { to { transform: perspective(900px) translateX(45%) rotateY(-35deg) scale(0.85); opacity: 0; } }
+@keyframes vt-in-right { from { transform: perspective(900px) translateX(45%) rotateY(-35deg) scale(0.85); opacity: 0; } }
+@keyframes vt-in-left { from { transform: perspective(900px) translateX(-45%) rotateY(35deg) scale(0.85); opacity: 0; } }
+
+// "Reduce motion": no movement, just a short fade.
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*) { animation-duration: 0s !important; }
+  html[data-motion]::view-transition-old(*) { animation: 0.15s ease both vt-fade-out !important; }
+  html[data-motion]::view-transition-new(*) { animation: 0.15s ease both vt-fade-in !important; }
+}

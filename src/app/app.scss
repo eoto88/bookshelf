@@ -68,6 +68,7 @@ main { max-width: 1200px; margin: 0 auto; padding: 28px 16px 40px; }
 mat-button-toggle-group {
   background: light-dark(rgba(255, 250, 240, 0.6), rgba(0, 0, 0, 0.2));
 }
+.views mat-icon { vertical-align: middle; }
 
 // ── The bookcase ────────────────────────────────────────────────────────────
 // Wooden frame around a dark interior. Everything inside uses Material's dark scheme.
@@ -83,7 +84,7 @@ mat-button-toggle-group {
     0 14px 30px rgba(40, 20, 5, 0.45);
 }
 
-.table-wrap {
+.interior {
   color-scheme: dark;
   overflow-x: auto; overflow-y: hidden;
   border-radius: 2px;
@@ -97,6 +98,8 @@ mat-button-toggle-group {
   --mat-paginator-container-background-color: transparent;
   --mat-table-row-item-label-text-color: var(--cream);
 }
+
+.interior.shelf-mode { overflow: clip; }
 
 table { width: 100%; min-width: 800px; }
 
@@ -192,10 +195,10 @@ main.compact {
   padding: 16px 12px 28px;
   .stats { grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 16px; }
   .plaque { padding: 8px 10px; .value { font-size: 1.9rem; } }
-  mat-button-toggle-group { width: 100%; mat-button-toggle { flex: 1; } }
-  .controls > button { width: 100%; }
+  mat-button-toggle-group:not(.views) { width: 100%; mat-button-toggle { flex: 1; } }
+  .controls > .add { flex: 1; }
   .bookcase { padding: 8px 8px 12px; }
-  .table-wrap { overflow: clip; } // no nested scroll container on phones
+  .interior { overflow: clip; } // no nested scroll container on phones
   table { min-width: 0; }
   td.mat-mdc-cell, th.mat-mdc-header-cell { padding-left: 6px; padding-right: 6px; }
   .title-cell { padding-left: 34px !important; }

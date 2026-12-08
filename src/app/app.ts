@@ -1,12 +1,13 @@
-import { Component, TemplateRef, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, TemplateRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { map } from 'rxjs';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { RouterOutlet } from '@angular/router';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
-import { MatSort, MatSortModule } from '@angular/material/sort';
+import { MatSortModule } from '@angular/material/sort';
 import { MatPaginator, MatPaginatorModule } from '@angular/material/paginator';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -16,37 +17,34 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatChipsModule } from '@angular/material/chips';
-import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { Book, BookDraft, Loan, isOverdue } from './models/book';
-import { compareValues } from './collation';
+import { Book, isOverdue } from './models/book';
+import { spineLook } from './models/spine';
 import { BookStore } from './services/book-store';
-import { BookDialog } from './dialogs/book-dialog';
-import { LendDialog } from './dialogs/lend-dialog';
-import { HistoryDialog } from './dialogs/history-dialog';
-import { ConfirmDialog, ConfirmData } from './dialogs/confirm-dialog';
-
-type StatusFilter = 'all' | 'available' | 'lent' | 'overdue';
-
-/** Leather colours used for the book spines drawn on the shelves. */
-const SPINE_COLORS = ['#7b1e1e', '#1f4d3a', '#1e3557', '#8a6a1f', '#4b2346', '#245c5f', '#5b3a1e', '#2f2f35', '#6b2f12', '#3d4f1c'];
+import { BookActions } from './services/book-actions';
+import { BookBrowser } from './services/book-browser';
+import { ShelfView } from './components/shelf-view';
+import { ViewerNav } from './viewer/viewer-nav';
 
 @Component({
   selector: 'app-root',
   imports: [
-    DatePipe, FormsModule, MatToolbarModule, MatTableModule, MatSortModule, MatPaginatorModule,
+    DatePipe, FormsModule, RouterOutlet, MatToolbarModule, MatTableModule, MatSortModule, MatPaginatorModule,
     MatFormFieldModule, MatInputModule, MatButtonModule, MatButtonToggleModule, MatIconModule,
-    MatMenuModule, MatTooltipModule, MatChipsModule,
+    MatMenuModule, MatTooltipModule, MatChipsModule, ShelfView,
   ],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
 export class App {
   protected readonly store = inject(BookStore);
-  private readonly dialog = inject(MatDialog);
+  protected readonly browser = inject(BookBrowser);
+  protected readonly actions = inject(BookActions);
+  protected readonly nav = inject(ViewerNav);
   private readonly snack = inject(MatSnackBar);
 
   protected readonly isOverdue = isOverdue;
+  protected readonly spine = spineLook;
   protected readonly compact = toSignal(
     inject(BreakpointObserver).observe('(max-width: 720px)').pipe(map((r) => r.matches)),
     { initialValue: false },
@@ -56,57 +54,23 @@ export class App {
       ? ['title', 'status', 'actions']
       : ['title', 'author', 'genre', 'location', 'status', 'actions'],
   );
-  protected readonly search = signal('');
-  protected readonly status = signal<StatusFilter>('all');
   protected readonly dataSource = new MatTableDataSource<Book>([]);
 
   /** Progress of "Enregistrer les couvertures", null when not running. */
   protected readonly coverProgress = signal<{ done: number; total: number } | null>(null);
 
   private readonly coverSnack = viewChild.required<TemplateRef<unknown>>('coverSnack');
-  private readonly sort = viewChild.required(MatSort);
-  private readonly paginator = viewChild.required(MatPaginator);
+  private readonly paginator = viewChild(MatPaginator);
 
   constructor() {
-    this.dataSource.filterPredicate = (book, raw) => {
-      const { q, status } = JSON.parse(raw) as { q: string; status: StatusFilter };
-      const matchesStatus =
-        status === 'all' ||
-        (status === 'available' && !book.loan) ||
-        (status === 'lent' && !!book.loan) ||
-        (status === 'overdue' && isOverdue(book));
-      if (!matchesStatus) return false;
-      if (!q) return true;
-      return [book.title, book.author, book.genre, book.location, book.isbn, book.loan?.friend]
-        .some((v) => v?.toLowerCase().includes(q));
-    };
-    this.dataSource.sortData = (books, sort) => {
-      const direction = sort.direction === 'asc' ? 1 : sort.direction === 'desc' ? -1 : 0;
-      if (!sort.active || !direction) return books;
-      const value = (book: Book): string | number | undefined => {
-        switch (sort.active) {
-          case 'status': return book.loan ? (isOverdue(book) ? 2 : 1) : 0;
-          case 'title': return book.title;
-          case 'author': return book.author;
-          case 'genre': return book.genre;
-          case 'location': return book.location;
-          default: return undefined;
-        }
-      };
-      return [...books].sort((a, b) => {
-        const va = value(a);
-        const vb = value(b);
-        const blank = (v: unknown) => v === undefined || v === '';
-        // Books without a value stay at the end, whatever the direction.
-        if (blank(va) || blank(vb)) return compareValues(va, vb);
-        return direction * compareValues(va, vb) || compareValues(a.title, b.title);
-      });
-    };
-
-    effect(() => (this.dataSource.data = this.store.books()));
+    // Filtering and sorting are done by BookBrowser, shared with the shelves and the viewer.
+    effect(() => (this.dataSource.data = this.browser.ordered()));
+    effect(() => (this.dataSource.paginator = this.paginator() ?? null));
     effect(() => {
-      this.dataSource.filter = JSON.stringify({ q: this.search().trim().toLowerCase(), status: this.status() });
-      this.dataSource.paginator?.firstPage();
+      this.browser.search();
+      this.browser.status();
+      this.browser.sort();
+      untracked(() => this.paginator()?.firstPage());
     });
     effect(() => {
       const error = this.store.syncError();
@@ -116,73 +80,19 @@ export class App {
         .onAction()
         .subscribe(() => this.store.refresh());
     });
-    effect(() => {
-      this.dataSource.sort = this.sort();
-      this.dataSource.paginator = this.paginator();
-    });
-  }
 
-  /** Stable colour and height for a book's spine, derived from its title. */
-  protected spine(book: Book): { color: string; height: number } {
-    let h = 0;
-    for (const ch of book.title) h = (Math.imul(h, 31) + ch.charCodeAt(0)) | 0;
-    h = Math.abs(h);
-    return { color: SPINE_COLORS[h % SPINE_COLORS.length], height: 78 + ((h >> 5) % 20) };
-  }
-
-  addBook(): void {
-    this.dialog
-      .open<BookDialog, Book | null, BookDraft>(BookDialog, { data: null, width: '560px', maxWidth: '95vw' })
-      .afterClosed()
-      .subscribe((draft) => {
-        if (!draft) return;
-        this.store.add(draft);
-        this.snack.open(`« ${draft.title} » ajouté`, undefined, { duration: 2500 });
-      });
-  }
-
-  editBook(book: Book): void {
-    this.dialog
-      .open<BookDialog, Book | null, BookDraft>(BookDialog, { data: book, width: '560px', maxWidth: '95vw' })
-      .afterClosed()
-      .subscribe((draft) => draft && this.store.update(book.id, draft));
-  }
-
-  lendBook(book: Book): void {
-    this.dialog
-      .open<LendDialog, Book, Loan>(LendDialog, { data: book, width: '480px', maxWidth: '95vw' })
-      .afterClosed()
-      .subscribe((loan) => {
-        if (!loan) return;
-        this.store.lend(book.id, loan);
-        this.snack.open(`« ${book.title} » prêté à ${loan.friend}`, undefined, { duration: 2500 });
-      });
-  }
-
-  returnBook(book: Book): void {
-    const friend = book.loan?.friend;
-    this.store.returnBook(book.id);
-    this.snack.open(`« ${book.title} » rendu par ${friend}`, undefined, { duration: 2500 });
-  }
-
-  showDetails(book: Book): void {
-    this.dialog.open(HistoryDialog, { data: book, width: '480px', maxWidth: '95vw' });
-  }
-
-  deleteBook(book: Book): void {
-    this.dialog
-      .open<ConfirmDialog, ConfirmData, boolean>(ConfirmDialog, {
-        data: { title: 'Supprimer ce livre ?', message: `Retirer « ${book.title} » de la bibliothèque ?`, confirm: 'Supprimer' },
-      })
-      .afterClosed()
-      .subscribe((ok) => {
-        if (!ok) return;
-        const removed = this.store.remove(book.id);
-        this.snack
-          .open(`« ${book.title} » supprimé`, 'Annuler', { duration: 5000 })
-          .onAction()
-          .subscribe(() => removed && this.store.restore(removed));
-      });
+    // When the viewer closes, show the table page holding the last book seen.
+    this.browser.revealHandler = (id) => {
+      const paginator = this.paginator();
+      if (this.browser.view() !== 'table' || !paginator) return;
+      const index = this.dataSource.data.findIndex((b) => b.id === id);
+      if (index < 0) return;
+      const page = Math.floor(index / paginator.pageSize);
+      if (page === paginator.pageIndex) return;
+      const previousPageIndex = paginator.pageIndex;
+      paginator.pageIndex = page;
+      paginator.page.emit({ pageIndex: page, previousPageIndex, pageSize: paginator.pageSize, length: paginator.length });
+    };
   }
 
   exportBooks(): void {
@@ -194,10 +104,14 @@ export class App {
     URL.revokeObjectURL(a.href);
   }
 
-  /** Downloads every cover still linked to Open Library or Google Books onto our server. */
+  async deleteBook(book: Book): Promise<void> {
+    if (await this.actions.confirmRemove(book)) this.actions.remove(book);
+  }
+
+  /** Downloads every external or low-quality cover onto our server, in high quality. */
   async cacheCovers(): Promise<void> {
     if (this.coverProgress()) return;
-    this.coverProgress.set({ done: 0, total: this.store.remoteCovers().length });
+    this.coverProgress.set({ done: 0, total: this.store.coversToFetch().length });
     const progress = this.snack.openFromTemplate(this.coverSnack());
     try {
       const { saved, failed } = await this.store.cacheAllCovers((done, total) => this.coverProgress.set({ done, total }));

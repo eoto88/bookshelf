@@ -19,6 +19,8 @@ export interface Book {
   coverUrl?: string;
   /** Where a cover saved on the server was downloaded from. */
   coverSource?: string;
+  /** Width in pixels of the cover saved on the server; missing for covers saved before it was measured. */
+  coverWidth?: number;
   genre?: string;
   year?: number;
   location?: string; // e.g. "Shelf 3, row B"

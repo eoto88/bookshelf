@@ -127,6 +127,7 @@ export function normalize(input: unknown): Book {
     if (raw[key] !== undefined && raw[key] !== null && typeof raw[key] !== 'string') throw new DbError(400, `Champ « ${key} » invalide`);
   }
   if (raw['year'] !== undefined && raw['year'] !== null && !Number.isInteger(raw['year'])) throw new DbError(400, 'Année invalide');
+  if (raw['coverWidth'] !== undefined && raw['coverWidth'] !== null && !Number.isInteger(raw['coverWidth'])) throw new DbError(400, 'Largeur de couverture invalide');
   if (raw['loan'] !== undefined && raw['loan'] !== null && !isLoan(raw['loan'])) throw new DbError(400, 'Prêt invalide');
   if (raw['history'] !== undefined && (!Array.isArray(raw['history']) || !raw['history'].every(isLoan))) {
     throw new DbError(400, 'Historique invalide');
@@ -146,6 +147,7 @@ export function normalize(input: unknown): Book {
     if (typeof value === 'string' && value.trim()) book[key] = value.trim();
   }
   if (typeof raw['year'] === 'number') book.year = raw['year'];
+  if (typeof raw['coverWidth'] === 'number' && raw['coverUrl']) book.coverWidth = raw['coverWidth'];
   if (raw['loan']) book.loan = raw['loan'] as Book['loan'];
   return book;
 }

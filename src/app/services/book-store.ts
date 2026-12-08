@@ -32,8 +32,13 @@ export class BookStore {
   /** Resolves once the first load from the server is done (successful or not). */
   readonly ready: Promise<void>;
 
-  /** Books whose cover is still loaded from Open Library or Google Books. */
-  readonly remoteCovers = computed(() => this._books().filter((b) => isRemoteCover(b.coverUrl)));
+  /**
+   * Books whose cover should be (re)downloaded: still loaded from Open Library or Google Books,
+   * or saved before covers were fetched in high quality (their width was not measured then).
+   */
+  readonly coversToFetch = computed(() =>
+    this._books().filter((b) => isRemoteCover(b.coverUrl) || (!!b.coverSource && b.coverWidth === undefined)),
+  );
 
   readonly stats = computed(() => {
     const books = this._books();
@@ -132,8 +137,9 @@ export class BookStore {
    * Rejects with a French message when the download fails; the external cover is then kept.
    */
   async cacheCover(id: string): Promise<void> {
-    const url = this._books().find((b) => b.id === id)?.coverUrl;
-    if (!isRemoteCover(url)) return;
+    const book = this._books().find((b) => b.id === id);
+    const url = isRemoteCover(book?.coverUrl) ? book.coverUrl : book?.coverSource;
+    if (!url) return;
     try {
       const saved = await this.enqueue(() => this.api.cacheCover(id, url));
       this._books.update((list) => list.map((b) => (b.id === id ? saved : b)));
@@ -142,9 +148,9 @@ export class BookStore {
     }
   }
 
-  /** Saves every external cover on the server, one after the other. */
+  /** Saves every cover listed in `coversToFetch` on the server, in high quality, one after the other. */
   async cacheAllCovers(onProgress: (done: number, total: number) => void): Promise<{ saved: number; failed: number }> {
-    const ids = this.remoteCovers().map((b) => b.id);
+    const ids = this.coversToFetch().map((b) => b.id);
     let saved = 0;
     let failed = 0;
     onProgress(0, ids.length);

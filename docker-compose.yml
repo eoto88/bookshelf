@@ -6,6 +6,8 @@ services:
     restart: unless-stopped
     # Runs as your user so data/books.json stays yours on the host (values come from .env).
     user: "${DATA_UID:-1000}:${DATA_GID:-1000}"
+    environment:
+      GOOGLE_BOOKS_API_KEY: ${GOOGLE_BOOKS_API_KEY:-}
     volumes:
       - ./data:/app/data
 
@@ -18,4 +20,4 @@ services:
       api:
         condition: service_healthy
     ports:
-      - "${PORT:-8080}:80"
+      - "${WEB_PORT:-8080}:80"

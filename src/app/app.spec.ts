@@ -18,7 +18,7 @@ class FakeApi {
   failingCovers = new Set<string>();
   async cacheCover(id: string, url: string) {
     if (this.failingCovers.has(url)) throw new Error('books.google.com a répondu 404');
-    const book = { ...this.books.find((b) => b.id === id)!, coverUrl: `/api/covers/${id}.jpg`, coverSource: url };
+    const book = { ...this.books.find((b) => b.id === id)!, coverUrl: `/api/covers/${id}.jpg`, coverSource: url, coverWidth: 800 };
     await this.replace(book);
     return structuredClone(book);
   }
@@ -142,16 +142,19 @@ describe('App', () => {
     const a = store.add({ title: 'A', author: '', coverUrl: 'https://covers.openlibrary.org/b/id/1-M.jpg' });
     const b = store.add({ title: 'B', author: '', coverUrl: 'https://books.google.com/x' });
     store.add({ title: 'C', author: '' });
+    // Saved before covers were measured: fetched again in high quality.
+    const old = store.add({ title: 'D', author: '', coverUrl: '/api/covers/d.jpg', coverSource: 'https://covers.openlibrary.org/b/id/4-M.jpg' });
     api.failingCovers.add('https://books.google.com/x');
-    expect(store.remoteCovers().length).toBe(2);
+    expect(store.coversToFetch().length).toBe(3);
 
     const steps: number[] = [];
     const result = await store.cacheAllCovers((done) => steps.push(done));
-    expect(result).toEqual({ saved: 1, failed: 1 });
-    expect(steps).toEqual([0, 1, 2]);
+    expect(result).toEqual({ saved: 2, failed: 1 });
+    expect(steps).toEqual([0, 1, 2, 3]);
+    expect(store.books().find((x) => x.id === old.id)?.coverWidth).toBe(800);
     expect(store.books().find((x) => x.id === a.id)?.coverUrl).toBe(`/api/covers/${a.id}.jpg`);
     expect(store.books().find((x) => x.id === b.id)?.coverUrl).toBe('https://books.google.com/x');
-    expect(store.remoteCovers().map((x) => x.id)).toEqual([b.id]);
+    expect(store.coversToFetch().map((x) => x.id)).toEqual([b.id]);
     expect(store.syncError()).toBeNull();
   });
 

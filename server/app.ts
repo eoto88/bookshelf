@@ -4,6 +4,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname, join, normalize as normalizePath } from 'node:path';
 import { COVERS_PATH, CoverStore, isLocalCover } from './covers.ts';
 import { type Book, BookDb, DbError } from './db.ts';
+import { searchGoogleBooks } from './google-books.ts';
 
 const MAX_BODY = 10 * 1024 * 1024; // 10 Mo, large enough for thousands of books
 
@@ -30,15 +31,29 @@ const MIME: Record<string, string> = {
  *   POST   /api/books/import   add a list of books, skipping duplicates
  *   PUT    /api/books/:id/cover  { url } — download that cover and keep it on the server
  *   GET    /api/covers/:file   a saved cover
+ *   GET    /api/lookup/google?q=…  Google Books search, with the server's API key
  *
  * Anything else is served from `staticDir` (the built Angular app) when given.
  */
-export function createHandler(db: BookDb, covers: CoverStore, staticDir?: string) {
+export interface HandlerOptions {
+  staticDir?: string;
+  googleBooksKey?: string;
+  /** Replaces the network in tests. */
+  fetch?: typeof fetch;
+}
+
+export function createHandler(db: BookDb, covers: CoverStore, options: HandlerOptions = {}) {
+  const { staticDir } = options;
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const url = new URL(req.url ?? '/', 'http://localhost');
     try {
       if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
-        await handleApi(db, covers, req, res, url.pathname);
+        if (url.pathname === '/api/lookup/google') {
+          if (req.method !== 'GET') return notAllowed(res, 'GET');
+          await searchGoogleBooks(url.searchParams, res, { apiKey: options.googleBooksKey, fetch: options.fetch });
+        } else {
+          await handleApi(db, covers, req, res, url.pathname);
+        }
       } else if (staticDir && (req.method === 'GET' || req.method === 'HEAD')) {
         await serveStatic(staticDir, url.pathname, res);
       } else {
@@ -82,14 +97,14 @@ async function handleApi(db: BookDb, covers: CoverStore, req: IncomingMessage, r
     const body = (await readJson(req)) as { url?: unknown } | null;
     if (typeof body?.url !== 'string') throw new DbError(400, 'Champ « url » manquant');
     if (!db.get(id)) throw new DbError(404, 'Livre introuvable');
-    const local = await covers.download(id, body.url);
+    const saved = await covers.download(id, body.url);
     const book = db.get(id);
     if (!book) {
-      await covers.remove(local); // deleted while downloading
+      await covers.remove(saved.url); // deleted while downloading
       throw new DbError(404, 'Livre introuvable');
     }
     const previous = book.coverUrl;
-    const updated = await db.replace(id, { ...book, coverUrl: local, coverSource: body.url });
+    const updated = await db.replace(id, { ...book, coverUrl: saved.url, coverSource: body.url, coverWidth: saved.width });
     await covers.remove(previous);
     return send(res, 200, updated);
   }
@@ -105,7 +120,7 @@ async function handleApi(db: BookDb, covers: CoverStore, req: IncomingMessage, r
     // A device that hasn't refreshed yet still knows the cover by its original address:
     // keep the saved copy instead of going back to the external one.
     if (previous?.coverSource && isLocalCover(previous.coverUrl) && (input as Book | null)?.coverUrl === previous.coverSource) {
-      input = { ...(input as Book), coverUrl: previous.coverUrl, coverSource: previous.coverSource };
+      input = { ...(input as Book), coverUrl: previous.coverUrl, coverSource: previous.coverSource, coverWidth: previous.coverWidth };
     }
     const updated = await db.replace(id, input);
     if (isLocalCover(previous?.coverUrl) && previous.coverUrl !== updated.coverUrl) await covers.remove(previous.coverUrl);

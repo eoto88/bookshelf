@@ -13,11 +13,15 @@ const staticDir = resolve('dist/bookshelf/browser');
 const db = await BookDb.open(dataFile);
 const covers = await CoverStore.open(join(dirname(dataFile), 'covers'));
 const serveApp = existsSync(staticDir);
-const server = createServer(createHandler(db, covers, serveApp ? staticDir : undefined));
+const server = createServer(createHandler(db, covers, {
+  staticDir: serveApp ? staticDir : undefined,
+  googleBooksKey: process.env['GOOGLE_BOOKS_API_KEY'] || undefined,
+}));
 
 server.listen(port, host, () => {
   console.log(`API de la bibliothèque : http://localhost:${port}/api/books`);
   console.log(`Données : ${dataFile} (${db.list().length} livres)`);
+  console.log(`Google Books : ${process.env['GOOGLE_BOOKS_API_KEY'] ? 'clé d\'API configurée' : 'sans clé (quota anonyme partagé)'}`);
   if (serveApp) console.log(`Application : http://localhost:${port}/ (version compilée)`);
 });
 

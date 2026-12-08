@@ -29,8 +29,8 @@ const MAX_PER_SOURCE = 8;
 
 /**
  * Searches Google Books and Open Library in parallel.
- * Both are free and CORS-enabled; Google's anonymous quota is shared and can run out,
- * in which case Open Library results are still returned.
+ * Google goes through our server, which adds the API key when one is configured;
+ * if Google fails anyway (quota…), Open Library results are still returned.
  */
 @Injectable({ providedIn: 'root' })
 export class BookLookup {
@@ -75,7 +75,8 @@ function googleUrl(q: LookupQuery): string {
         .filter(Boolean)
         .join(' ');
   const params = new URLSearchParams({ q: terms, maxResults: String(MAX_PER_SOURCE), printType: 'books' });
-  return `https://www.googleapis.com/books/v1/volumes?${params}`;
+  // Through our server, which adds the API key (see server/google-books.ts).
+  return `/api/lookup/google?${params}`;
 }
 
 function openLibraryUrl(q: LookupQuery): string {
