@@ -24,6 +24,7 @@ A self-hosted web app to catalogue a home library and keep track of the books le
 
 - **Two ways to browse**: a sortable, paginated table, or a bookcase where each book is a spine standing on its real shelf.
 - **Book viewer** (`/livre/:id`): the spine grows into the cover with the browser's View Transitions API. You can link to a book directly, and the phone's Back button works.
+- **Reading**: mark books as to read, reading or read, with start and finish dates and a 1–5 star rating, then filter and sort by them. Changing the status fills in the dates with the same rules as the MCP server.
 - **Loans**: lend a book to a friend with an optional due date. Overdue loans are flagged, and each book keeps its loan history.
 - **Online lookup**: search Open Library and Google Books by title, author or ISBN to fill in details and covers.
 - **Covers**: chosen covers are downloaded and stored on the server. Books without one get a generated cover.
@@ -197,6 +198,7 @@ Unit tests cover each tool against the real API on a free port, including unknow
 
 - **Vue Tableau** (triable, paginée) ou **vue Étagère**, où chaque livre est un dos rangé sur sa tablette.
 - **Lutrin** (`/livre/:id`) : le dos s'agrandit jusqu'à la couverture (View Transitions). On peut ouvrir un livre par un lien direct, et le bouton Retour du téléphone fonctionne.
+- **Lecture** : à lire, en cours ou lu, avec dates de début et de fin et une note de 1 à 5 étoiles ; filtre et tri par statut de lecture.
 - **Prêts** : nom de l'ami, date de retour facultative, retards signalés et historique des prêts.
 - **Recherche en ligne** sur Open Library et Google Books (titre, auteur ou ISBN).
 - **Couvertures** téléchargées sur le serveur, ou générées quand il n'y en a pas.

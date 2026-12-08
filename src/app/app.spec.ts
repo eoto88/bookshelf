@@ -4,6 +4,7 @@ import { appConfig } from './app.config';
 import { Book } from './models/book';
 import { BookApi } from './services/book-api';
 import { BookStore } from './services/book-store';
+import { BookBrowser } from './services/book-browser';
 import { APP_LANG, Lang } from './i18n/i18n';
 
 /** In-memory stand-in for the Node.js API, with the same duplicate rules as the server. */
@@ -179,5 +180,27 @@ describe('App', () => {
     await fixture.whenStable();
     const titles = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button.link')].map((b) => b.textContent?.trim());
     expect(titles).toEqual(['abc', 'Eden', 'Élégie', 'Été', 'Tome 2', 'Tome 10', 'Zone']);
+  });
+
+  it('shows the reading status and rating in the table, and filters by them', async () => {
+    api.books = [
+      { id: 'r', title: 'En lecture', author: 'A', addedOn: '', history: [], reading: { status: 'reading', startedOn: '2026-12-01' } },
+      { id: 'l', title: 'Déjà lu', author: 'B', addedOn: '', history: [], reading: { status: 'read', rating: 4 } },
+      { id: 'n', title: 'Jamais trié', author: 'C', addedOn: '', history: [] },
+    ];
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const rows = () => [...el.querySelectorAll('tr.mat-mdc-row:not(.mat-mdc-no-data-row)')];
+    const row = (title: string) => rows().find((r) => r.textContent?.includes(title))!;
+
+    expect(row('En lecture').querySelector('app-reading-badge')?.textContent).toContain('En cours');
+    expect(row('Déjà lu').querySelector('app-rating-stars [role=img]')?.getAttribute('aria-label')).toBe('4 sur 5');
+    expect(row('Jamais trié').querySelector('app-reading-badge')?.textContent?.trim()).toBe('');
+
+    TestBed.inject(BookBrowser).reading.set('read');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(rows().map((r) => r.querySelector('.link')?.textContent)).toEqual(['Déjà lu']);
   });
 });

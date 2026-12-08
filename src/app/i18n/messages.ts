@@ -1,5 +1,6 @@
 /** Every piece of text shown by the app, in French (the reference) and English. */
 import type { ApiErrorMessages } from '../models/api-error';
+import type { ReadingDateProblem, StatusChoice } from '../models/book';
 
 /** French: 0 and 1 are singular. */
 const frPlural = (n: number, one: string, many: string) => (n > 1 ? many : one);
@@ -50,6 +51,26 @@ export const fr = {
   cover: 'Couverture',
   status: 'Statut',
   noLocation: 'Sans emplacement',
+
+  // Reading
+  reading: 'Lecture',
+  readingStatus: { 'to-read': 'À lire', reading: 'En cours', read: 'Lu', unset: 'Non renseigné' } as Record<StatusChoice, string>,
+  filterReadingAll: 'Toutes',
+  changeReadingStatus: 'Changer le statut de lecture',
+  startedOn: 'Commencé le',
+  finishedOn: 'Terminé le',
+  startedOnLower: (date: string) => `commencé le ${date}`,
+  finishedOnLower: (date: string) => `terminé le ${date}`,
+  rating: 'Note',
+  noRating: 'Sans note',
+  ratingOutOf: (n: number) => `${n} sur 5`,
+  rateAs: (n: number) => `Donner ${n} ${frPlural(n, 'étoile', 'étoiles')}`,
+  clearRating: 'Retirer la note',
+  readingDateProblems: {
+    startInFuture: 'Le début ne peut pas être dans le futur',
+    finishInFuture: 'La fin ne peut pas être dans le futur',
+    finishBeforeStart: 'La fin est avant le début',
+  } as Record<ReadingDateProblem, string>,
 
   // Table, shelves and viewer
   onShelf: 'Sur l’étagère',
@@ -226,6 +247,26 @@ export const en: Messages = {
   cover: 'Cover',
   status: 'Status',
   noLocation: 'No location',
+
+  // Reading
+  reading: 'Reading',
+  readingStatus: { 'to-read': 'To read', reading: 'Reading', read: 'Read', unset: 'Not set' },
+  filterReadingAll: 'All',
+  changeReadingStatus: 'Change the reading status',
+  startedOn: 'Started on',
+  finishedOn: 'Finished on',
+  startedOnLower: (date: string) => `started on ${date}`,
+  finishedOnLower: (date: string) => `finished on ${date}`,
+  rating: 'Rating',
+  noRating: 'No rating',
+  ratingOutOf: (n: number) => `${n} out of 5`,
+  rateAs: (n: number) => `Rate ${n} ${enPlural(n, 'star', 'stars')}`,
+  clearRating: 'Remove the rating',
+  readingDateProblems: {
+    startInFuture: 'The start can’t be in the future',
+    finishInFuture: 'The finish can’t be in the future',
+    finishBeforeStart: 'The finish is before the start',
+  },
 
   onShelf: 'On the shelf',
   lend: 'Lend',

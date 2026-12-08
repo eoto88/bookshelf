@@ -6,7 +6,9 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { BookCover } from '../components/book-cover';
-import { Book, isOverdue } from '../models/book';
+import { RatingStars } from '../components/rating-stars';
+import { READING_ICONS } from '../components/reading-badge';
+import { Book, dayToDate, isOverdue, type StatusChoice } from '../models/book';
 import { BookActions } from '../services/book-actions';
 import { BookBrowser, sortBooks } from '../services/book-browser';
 import { BookStore } from '../services/book-store';
@@ -22,7 +24,7 @@ const SWIPE_MIN = 60; // px
  */
 @Component({
   selector: 'app-book-viewer',
-  imports: [DatePipe, MatButtonModule, MatIconModule, MatMenuModule, MatTooltipModule, BookCover],
+  imports: [DatePipe, MatButtonModule, MatIconModule, MatMenuModule, MatTooltipModule, BookCover, RatingStars],
   host: {
     class: 'viewer',
     role: 'dialog',
@@ -61,6 +63,31 @@ const SWIPE_MIN = 60; // px
           @if (b.location) { <dt>{{ t.location }}</dt><dd>{{ b.location }}</dd> }
           @if (b.isbn) { <dt>{{ t.isbn }}</dt><dd>{{ b.isbn }}</dd> }
         </dl>
+
+        @let r = b.reading;
+        @let status = r?.status ?? 'unset';
+        <section class="reading" [attr.aria-label]="t.reading">
+          <button mat-stroked-button class="reading-status" [class.reading]="status === 'reading'" [class.read]="status === 'read'" [matMenuTriggerFor]="readingMenu"
+            [matTooltip]="t.changeReadingStatus" [attr.aria-label]="t.changeReadingStatus + ' : ' + t.readingStatus[status]">
+            <mat-icon>{{ readingIcons[status] }}</mat-icon>{{ t.readingStatus[status] }}<mat-icon iconPositionEnd>arrow_drop_down</mat-icon>
+          </button>
+          <mat-menu #readingMenu="matMenu">
+            @for (s of readingChoices; track s) {
+              <button mat-menu-item [disabled]="s === status" (click)="store.setReadingStatus(b.id, s)">
+                <mat-icon>{{ readingIcons[s] }}</mat-icon>{{ t.readingStatus[s] }}
+              </button>
+            }
+          </mat-menu>
+          <app-rating-stars [rating]="r?.rating" editable (rate)="store.rate(b.id, $event)" />
+          @if (r?.startedOn || r?.finishedOn) {
+            <p class="reading-dates">
+              @if (r?.startedOn) { {{ t.startedOn }} {{ day(r!.startedOn!) | date: 'longDate' }} }
+              @if (r?.startedOn && r?.finishedOn) { · }
+              @if (r?.finishedOn) { {{ r?.startedOn ? t.finishedOnLower((day(r!.finishedOn!) | date: 'longDate')!) : t.finishedOn + ' ' + (day(r!.finishedOn!) | date: 'longDate') }} }
+            </p>
+          }
+        </section>
+
         @if (b.notes) { <p class="notes">{{ b.notes }}</p> }
 
         @if (b.loan; as loan) {
@@ -116,11 +143,14 @@ export class BookViewer {
   readonly id = input.required<string>();
 
   protected readonly actions = inject(BookActions);
-  private readonly store = inject(BookStore);
+  protected readonly store = inject(BookStore);
   private readonly browser = inject(BookBrowser);
   private readonly nav = inject(ViewerNav);
   private readonly dialog = inject(MatDialog);
   protected readonly t = inject(I18n).t;
+  protected readonly readingIcons = READING_ICONS;
+  protected readonly readingChoices: StatusChoice[] = ['to-read', 'reading', 'read', 'unset'];
+  protected readonly day = dayToDate;
 
   protected readonly book = computed(() => this.store.books().find((b) => b.id === this.id()));
   protected readonly overdue = computed(() => {

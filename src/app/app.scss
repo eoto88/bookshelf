@@ -167,6 +167,8 @@ tr.mat-mdc-row:hover { background-color: rgba(255, 200, 130, 0.05); }
 }
 .muted { color: rgba(243, 228, 198, 0.6); }
 .sub { font: var(--mat-sys-body-small); color: rgba(243, 228, 198, 0.65); margin-top: 2px; }
+.sub-reading { margin-top: 4px; }
+.reading-filter { width: 170px; }
 .available { color: #a9cfb2; font-style: italic; font-family: var(--serif); font-size: 1.05rem; }
 .actions { text-align: right; white-space: nowrap; button { vertical-align: middle; } }
 .empty { padding: 40px; text-align: center; color: rgba(243, 228, 198, 0.7); font-family: var(--serif); font-size: 1.2rem; font-style: italic; }
@@ -196,6 +198,7 @@ main.compact {
   .stats { grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 16px; }
   .plaque { padding: 8px 10px; .value { font-size: 1.9rem; } }
   mat-button-toggle-group:not(.views) { width: 100%; mat-button-toggle { flex: 1; } }
+  .reading-filter { flex: 1 1 100%; width: auto; }
   .controls > .add { flex: 1; }
   .bookcase { padding: 8px 8px 12px; }
   .interior { overflow: clip; } // no nested scroll container on phones

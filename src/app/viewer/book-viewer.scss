@@ -59,6 +59,14 @@ h1 { margin: 0; font-family: var(--serif); font-size: 2.1rem; font-weight: 700; 
 dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0 0 16px; }
 dt { color: rgba(243, 228, 198, 0.55); }
 dd { margin: 0; }
+.reading {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 0 0 16px;
+  padding: 10px 12px; border-radius: 6px; background: rgba(231, 201, 131, 0.06);
+}
+.reading-status { --mat-button-outlined-label-text-color: var(--cream); }
+.reading-status.reading { --mat-button-outlined-label-text-color: var(--brass-1); }
+.reading-status.read { --mat-button-outlined-label-text-color: #a9cfb2; }
+.reading-dates { flex-basis: 100%; margin: 0; font: var(--mat-sys-body-small); color: rgba(243, 228, 198, 0.65); }
 .notes { font-style: italic; color: rgba(243, 228, 198, 0.8); }
 
 .status {

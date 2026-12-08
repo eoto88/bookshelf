@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Book } from '../models/book';
 import { BookApi } from './book-api';
-import { BookBrowser, NO_LOCATION, groupByLocation, matchesFilter, shelfName } from './book-browser';
+import { BookBrowser, NO_LOCATION, groupByLocation, matchesFilter, shelfName, sortBooks } from './book-browser';
 import { BookStore } from './book-store';
 
 const book = (id: string, title: string, extra: Partial<Book> = {}): Book => ({ id, title, author: '', addedOn: '', history: [], ...extra });
@@ -13,6 +13,20 @@ describe('BookBrowser', () => {
     expect(matchesFilter(b, 'COTE', 'all')).toBe(true);
     expect(matchesFilter(b, 'hiver', 'all')).toBe(false);
     expect(matchesFilter(b, '', 'lent')).toBe(false);
+  });
+
+  it('filters and sorts by reading status', () => {
+    const books = [
+      book('1', 'Aucun'),
+      book('2', 'Lu bof', { reading: { status: 'read', rating: 2 } }),
+      book('3', 'En cours', { reading: { status: 'reading' } }),
+      book('4', 'Lu génial', { reading: { status: 'read', rating: 5 } }),
+      book('5', 'À lire', { reading: { status: 'to-read' } }),
+    ];
+    expect(books.filter((b) => matchesFilter(b, '', 'all', 'read')).map((b) => b.id)).toEqual(['2', '4']);
+    expect(books.filter((b) => matchesFilter(b, '', 'all', 'unset')).map((b) => b.id)).toEqual(['1']);
+    // Reading first, then to read, then read with the best rated first; never sorted last.
+    expect(sortBooks(books, { active: 'reading', direction: 'asc' }).map((b) => b.id)).toEqual(['3', '5', '4', '2', '1']);
   });
 
   it('keeps shelves in the order they were filled, books without a location last', () => {

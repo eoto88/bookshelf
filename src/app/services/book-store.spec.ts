@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { Book } from '../models/book';
+import { Book, localDay } from '../models/book';
 import { BookApi } from './book-api';
 import { BookStore } from './book-store';
 
@@ -51,5 +51,19 @@ describe('BookStore versions', () => {
     store.update('b1', { notes: 'changé ici' });
     await settle();
     expect(store.books()[0]).toMatchObject({ notes: 'changé par Claude', version: 9 });
+  });
+
+  it('changes the reading status with the shared date rules, and the rating', async () => {
+    const store = TestBed.inject(BookStore);
+    store.setReadingStatus('b1', 'reading');
+    expect(store.books()[0].reading).toEqual({ status: 'reading', startedOn: localDay() });
+    store.rate('b1', 4);
+    expect(store.books()[0].reading).toEqual({ status: 'reading', startedOn: localDay(), rating: 4 });
+    store.rate('b1', undefined);
+    store.setReadingStatus('b1', 'unset');
+    expect(store.books()[0].reading).toEqual({ startedOn: localDay() });
+    await settle();
+    expect(server.reading).toEqual({ startedOn: localDay() });
+    expect(sentVersions).toEqual([1, 2, 3, 4]);
   });
 });

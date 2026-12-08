@@ -29,7 +29,10 @@ describe('BookViewer', () => {
       providers: [
         ...appConfig.providers,
         { provide: APP_LANG, useValue: 'fr' },
-        { provide: BookApi, useValue: { list: async () => structuredClone(books), import: async () => ({ added: [], skipped: 0 }) } },
+        {
+          provide: BookApi,
+          useValue: { list: async () => structuredClone(books), import: async () => ({ added: [], skipped: 0 }), replace: async (b: Book) => b },
+        },
       ],
     });
     await TestBed.inject(BookStore).ready;
@@ -75,5 +78,29 @@ describe('BookViewer', () => {
   it('says so when the book does not exist', async () => {
     await harness.navigateByUrl('/livre/inconnu');
     expect(text('.missing p')).toContain('n’est pas (ou plus)');
+  });
+
+  it('changes the reading status from its menu and rates with the stars', async () => {
+    await harness.navigateByUrl('/livre/a', BookViewer);
+    expect(text('.reading-status')).toContain('Non renseigné');
+
+    (el().querySelector('.reading-status') as HTMLButtonElement).click();
+    await settle();
+    const item = [...document.querySelectorAll<HTMLButtonElement>('.mat-mdc-menu-item')].find((b) => b.textContent?.includes('En cours'))!;
+    item.click();
+    await settle();
+    expect(text('.reading-status')).toContain('En cours');
+    expect(text('.reading-dates')).toContain('Commencé le');
+
+    const stars = () => [...el().querySelectorAll<HTMLButtonElement>('.reading .star')];
+    stars()[3].click(); // 4 stars
+    await settle();
+    expect(TestBed.inject(BookStore).books().find((b) => b.id === 'a')?.reading?.rating).toBe(4);
+    expect(stars().filter((s) => s.classList.contains('on')).length).toBe(4);
+    expect(stars()[3].getAttribute('aria-label')).toBe('Retirer la note');
+
+    stars()[3].click(); // clicking the current rating removes it
+    await settle();
+    expect(TestBed.inject(BookStore).books().find((b) => b.id === 'a')?.reading?.rating).toBeUndefined();
   });
 });

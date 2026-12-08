@@ -17,13 +17,15 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatChipsModule } from '@angular/material/chips';
+import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { Book, isOverdue } from './models/book';
+import { Book, isOverdue, type StatusChoice } from './models/book';
 import { spineLook } from './models/spine';
 import { BookStore } from './services/book-store';
 import { BookActions } from './services/book-actions';
 import { BookBrowser } from './services/book-browser';
 import { ShelfView } from './components/shelf-view';
+import { READING_ICONS, ReadingBadge } from './components/reading-badge';
 import { ViewerNav } from './viewer/viewer-nav';
 import { I18n } from './i18n/i18n';
 
@@ -32,7 +34,7 @@ import { I18n } from './i18n/i18n';
   imports: [
     DatePipe, FormsModule, RouterOutlet, MatToolbarModule, MatTableModule, MatSortModule, MatPaginatorModule,
     MatFormFieldModule, MatInputModule, MatButtonModule, MatButtonToggleModule, MatIconModule,
-    MatMenuModule, MatTooltipModule, MatChipsModule, ShelfView,
+    MatMenuModule, MatTooltipModule, MatChipsModule, MatSelectModule, ShelfView, ReadingBadge,
   ],
   templateUrl: './app.html',
   styleUrl: './app.scss',
@@ -47,6 +49,11 @@ export class App {
   protected readonly t = this.i18n.t;
 
   protected readonly isOverdue = isOverdue;
+  protected readonly readingFilterIcon = computed(() => {
+    const reading = this.browser.reading();
+    return reading === 'all' ? 'menu_book' : READING_ICONS[reading];
+  });
+  protected readonly readingChoices: StatusChoice[] = ['reading', 'to-read', 'read', 'unset'];
   protected readonly spine = spineLook;
   protected readonly compact = toSignal(
     inject(BreakpointObserver).observe('(max-width: 720px)').pipe(map((r) => r.matches)),
@@ -55,7 +62,7 @@ export class App {
   protected readonly columns = computed(() =>
     this.compact()
       ? ['title', 'status', 'actions']
-      : ['title', 'author', 'genre', 'location', 'status', 'actions'],
+      : ['title', 'author', 'genre', 'reading', 'location', 'status', 'actions'],
   );
   protected readonly dataSource = new MatTableDataSource<Book>([]);
 

@@ -1,5 +1,5 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
-import { Book, BookDraft, Loan, isOverdue, newId } from '../models/book';
+import { Book, BookDraft, Loan, type Reading, type StatusChoice, isOverdue, localDay, newId, withStatus } from '../models/book';
 import { BookApi, describeError, isVersionConflict } from './book-api';
 import { collator } from '../collation';
 import { I18n } from '../i18n/i18n';
@@ -121,6 +121,20 @@ export class BookStore {
   restore(book: Book): void {
     this._books.update((list) => [...list, book]);
     this.save(() => this.api.create(book));
+  }
+
+  /** Changes the reading status, with the same date rules as the MCP server (see withStatus). */
+  setReadingStatus(id: string, status: StatusChoice): void {
+    this.patch(id, (b) => ({ ...b, reading: withStatus(b.reading, { status }, localDay()) }));
+  }
+
+  /** Sets the 1–5 rating, or removes it with undefined. */
+  rate(id: string, rating: number | undefined): void {
+    this.patch(id, (b) => {
+      const { rating: _, ...rest } = b.reading ?? {};
+      const reading: Reading = rating === undefined ? rest : { ...rest, rating };
+      return { ...b, reading: Object.keys(reading).length ? reading : undefined };
+    });
   }
 
   lend(id: string, loan: Loan): void {

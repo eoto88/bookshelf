@@ -1,10 +1,11 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { Sort } from '@angular/material/sort';
 import { compareValues } from '../collation';
-import { Book, foldText as fold, isOverdue } from '../models/book';
+import { Book, foldText as fold, isOverdue, type StatusChoice } from '../models/book';
 import { BookStore } from './book-store';
 
 export type StatusFilter = 'all' | 'available' | 'lent' | 'overdue';
+export type ReadingFilter = 'all' | StatusChoice;
 export type ViewMode = 'table' | 'shelf';
 
 export interface Shelf {
@@ -15,7 +16,8 @@ export interface Shelf {
 const VIEW_KEY = 'bookshelf.view';
 export const NO_LOCATION = 'Sans emplacement';
 
-export function matchesFilter(book: Book, query: string, status: StatusFilter): boolean {
+export function matchesFilter(book: Book, query: string, status: StatusFilter, reading: ReadingFilter = 'all'): boolean {
+  if (reading !== 'all' && (book.reading?.status ?? 'unset') !== reading) return false;
   const statusOk =
     status === 'all' ||
     (status === 'available' && !book.loan) ||
@@ -28,6 +30,8 @@ export function matchesFilter(book: Book, query: string, status: StatusFilter): 
     .some((v) => !!v && fold(v).includes(q));
 }
 
+const READING_RANK: Partial<Record<StatusChoice, number>> = { reading: 0, 'to-read': 1, read: 2 };
+
 /** Table order: by the chosen column, in Canadian French; empty values always last, ties by title. */
 export function sortBooks(books: Book[], sort: Sort): Book[] {
   const direction = sort.direction === 'asc' ? 1 : sort.direction === 'desc' ? -1 : 0;
@@ -39,6 +43,11 @@ export function sortBooks(books: Book[], sort: Sort): Book[] {
       case 'author': return book.author;
       case 'genre': return book.genre;
       case 'location': return book.location;
+      // Books being read first, then to read, then read (best rated first); books never sorted last.
+      case 'reading': {
+        const rank = READING_RANK[book.reading?.status ?? 'unset'];
+        return rank === undefined ? undefined : rank * 10 + (5 - (book.reading?.rating ?? 0));
+      }
       default: return undefined;
     }
   };
@@ -87,6 +96,7 @@ export class BookBrowser {
 
   readonly search = signal('');
   readonly status = signal<StatusFilter>('all');
+  readonly reading = signal<ReadingFilter>('all');
   readonly sort = signal<Sort>({ active: 'title', direction: 'asc' });
   readonly view = signal<ViewMode>(readView());
 
@@ -94,7 +104,8 @@ export class BookBrowser {
   readonly matches = computed(() => {
     const query = this.search();
     const status = this.status();
-    return (book: Book) => matchesFilter(book, query, status);
+    const reading = this.reading();
+    return (book: Book) => matchesFilter(book, query, status, reading);
   });
 
   /** Books shown in the table, filtered and sorted. */
