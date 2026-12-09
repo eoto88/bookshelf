@@ -8,6 +8,16 @@ services:
     user: "${DATA_UID:-1000}:${DATA_GID:-1000}"
     environment:
       GOOGLE_BOOKS_API_KEY: ${GOOGLE_BOOKS_API_KEY:-}
+      # Sign-in with OpenID Connect (Authelia): off while OIDC_ISSUER is empty.
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      OIDC_ALLOWED_GROUPS: ${OIDC_ALLOWED_GROUPS:-}
+      OIDC_LOGOUT_URL: ${OIDC_LOGOUT_URL:-}
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      SESSION_MAX_AGE_DAYS: ${SESSION_MAX_AGE_DAYS:-7}
+      API_TOKEN: ${API_TOKEN:-}
     volumes:
       - ./data:/app/data
 

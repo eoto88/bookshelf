@@ -157,6 +157,7 @@ export const fr = {
   serverUnreachable: 'serveur injoignable',
   httpError: (status: number) => `erreur ${status}`,
   apiErrors: {
+    unauthenticated: () => 'session expirée, reconnectez-vous',
     notFound: () => 'introuvable',
     bookNotFound: () => 'livre introuvable',
     coverNotFound: () => 'couverture introuvable',
@@ -349,6 +350,7 @@ export const en: Messages = {
   serverUnreachable: 'server unreachable',
   httpError: (status) => `error ${status}`,
   apiErrors: {
+    unauthenticated: () => 'session expired, sign in again',
     notFound: () => 'not found',
     bookNotFound: () => 'book not found',
     coverNotFound: () => 'cover not found',

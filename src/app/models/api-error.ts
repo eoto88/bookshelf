@@ -19,6 +19,7 @@ export interface ApiErrorParams {
 }
 
 export type ApiErrorCode =
+  | 'unauthenticated'
   | 'notFound'
   | 'bookNotFound'
   | 'coverNotFound'

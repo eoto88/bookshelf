@@ -4,6 +4,7 @@ export type { ApiErrorCode };
 
 /** English messages, for clients other than the app (which translates the code itself). */
 const MESSAGES: ApiErrorMessages = {
+  unauthenticated: () => 'Sign in first (GET /api/auth/login), or send Authorization: Bearer <API_TOKEN>',
   notFound: () => 'Not found',
   bookNotFound: () => 'Book not found',
   coverNotFound: () => 'Cover not found',

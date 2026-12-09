@@ -2,6 +2,7 @@ import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname, join, normalize as normalizePath } from 'node:path';
+import type { Auth } from './auth.ts';
 import { COVERS_PATH, CoverStore, isLocalCover } from './covers.ts';
 import { type Book, BookDb } from './db.ts';
 import { ApiError, errorBody } from './errors.ts';
@@ -34,10 +35,16 @@ const MIME: Record<string, string> = {
  *   GET    /api/covers/:file   a saved cover
  *   GET    /api/lookup/google?q=…  Google Books search, with the server's API key
  *
+ *   GET    /api/health         always public, for health checks
+ *   /api/auth/…              sign-in with OpenID Connect (see auth.ts)
+ *
+ * With `auth`, every other /api route needs a session or the API token (401 otherwise).
  * Anything else is served from `staticDir` (the built Angular app) when given.
  */
 export interface HandlerOptions {
   staticDir?: string;
+  /** OpenID Connect sign-in; without it, the API is open to anyone who can reach it. */
+  auth?: Auth;
   googleBooksKey?: string;
   /** Replaces the network in tests. */
   fetch?: typeof fetch;
@@ -49,6 +56,21 @@ export function createHandler(db: BookDb, covers: CoverStore, options: HandlerOp
     const url = new URL(req.url ?? '/', 'http://localhost');
     try {
       if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
+        if (url.pathname === '/api/health') {
+          if (req.method !== 'GET' && req.method !== 'HEAD') return notAllowed(res, 'GET');
+          return send(res, 200, { status: 'ok' });
+        }
+        if (url.pathname.startsWith('/api/auth/')) {
+          if (options.auth) {
+            if (await options.auth.handle(req, res, url.pathname)) return;
+          } else if (url.pathname === '/api/auth/me') {
+            return send(res, 200, { authEnabled: false });
+          }
+          return send(res, 404, errorBody('notFound'));
+        }
+        if (options.auth && !options.auth.authenticate(req)) {
+          return send(res, 401, errorBody('unauthenticated'), { 'WWW-Authenticate': 'Bearer realm="bookshelf"' });
+        }
         if (url.pathname === '/api/lookup/google') {
           if (req.method !== 'GET') return notAllowed(res, 'GET');
           await searchGoogleBooks(url.searchParams, res, { apiKey: options.googleBooksKey, fetch: options.fetch });
