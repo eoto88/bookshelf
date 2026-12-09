@@ -53,10 +53,12 @@ A self-hosted web app to catalogue a home library and keep track of the books le
 
 ```bash
 cp .env.example .env   # optional: WEB_PORT, DATA_UID/DATA_GID, GOOGLE_BOOKS_API_KEY
-docker compose up -d --build
+docker compose up -d   # pulls the images published on GHCR
 ```
 
-Open `http://localhost:8080`. Data is stored on the host in `./data/books.json`.
+Open `http://localhost:8080`. Data is stored on the host in `./data/books.json`. To build the images from the sources instead: `docker compose -f compose.yaml -f compose.build.yaml up -d --build`. Deploying on a server is described in [Déploiement avec GHCR](#déploiement-avec-ghcr) (in French).
+
+The `api` container runs as `DATA_UID:DATA_GID`, the `frontend` container as the unprivileged `nginx` user, listening on port 8080 inside the container.
 
 ### Sign-in with Authelia (OpenID Connect)
 
@@ -271,12 +273,56 @@ Variables d'environnement : `PORT` (3000), `HOST` (0.0.0.0), `DATA_FILE` (data/b
 ### Docker
 
 ```bash
-docker compose up -d --build
+docker compose up -d
 ```
 
-- nginx sert l'application sur `http://localhost:8080` et relaie `/api` vers le conteneur de l'API.
+- Les images sont construites par GitHub Actions et téléchargées depuis GHCR (voir ci-dessous).
+- nginx sert l'application sur `http://localhost:8080` et relaie `/api` vers le conteneur de l'API. Il tourne sans root, sur le port 8080 du conteneur.
 - Les données restent sur la machine hôte, dans `./data/books.json`.
 - Le fichier `.env` contient le port (`WEB_PORT`), l'utilisateur propriétaire des données (`DATA_UID` / `DATA_GID`, à obtenir avec `id -u` / `id -g`), la clé Google Books (`GOOGLE_BOOKS_API_KEY`) et la configuration de connexion.
+
+### Déploiement avec GHCR
+
+Le workflow [`docker.yml`](.github/workflows/docker.yml) construit les deux images (`linux/amd64`) et les publie sur GitHub Container Registry :
+
+| Image | Tags |
+| --- | --- |
+| `ghcr.io/eoto88/bookshelf-api` | `latest` (dernier commit de `main`), `1.2.0` et `1.2` (tag Git `v1.2.0`), `sha-35add07` (chaque commit) |
+| `ghcr.io/eoto88/bookshelf-frontend` | les mêmes |
+
+Les pull requests construisent les images sans les publier. Le serveur ne construit plus rien : il n'a besoin que de `compose.yaml`, de `.env` et du dossier `data/`.
+
+**Premier déploiement**
+
+```bash
+git clone https://github.com/eoto88/bookshelf.git && cd bookshelf   # ou seulement compose.yaml et .env.example
+cp .env.example .env   # puis remplir les valeurs
+```
+
+Si les packages sont privés (c'est le cas par défaut), connectez Docker à GHCR une fois. Créez un jeton *classic* sur GitHub (*Settings → Developer settings → Personal access tokens*) avec la seule permission `read:packages`, puis :
+
+```bash
+echo "<jeton>" | docker login ghcr.io -u eoto88 --password-stdin
+```
+
+Docker garde l'identifiant dans `~/.docker/config.json`. Si les packages sont publics, cette étape est inutile.
+
+**Mettre à jour**
+
+```bash
+docker compose pull && docker compose up -d
+docker image prune -f   # facultatif : supprime les anciennes images
+```
+
+**Épingler une version** plutôt que `latest` : dans `.env`, mettez `BOOKSHELF_TAG=1.2.0` (une version publiée par un tag `v1.2.0`) ou `BOOKSHELF_TAG=sha-35add07` (un commit précis), puis `docker compose pull && docker compose up -d`. Pour revenir en arrière, remettez la valeur précédente. Pour publier une version : `git tag v1.2.0 && git push origin v1.2.0`.
+
+**Construire en local** (sans GHCR, par exemple pour tester une modification) :
+
+```bash
+docker compose -f compose.yaml -f compose.build.yaml up -d --build
+```
+
+Les images construites gardent leur nom GHCR, donc un `docker compose pull` ultérieur les remplace par les versions publiées.
 
 ### Connexion avec Authelia (OpenID Connect)
 

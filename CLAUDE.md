@@ -22,6 +22,9 @@ Home library catalogue: Angular 22 app (`src/`), a zero-dependency Node.js API i
 
 CI (`.github/workflows/ci.yml`) runs all of the above on Node 26 and builds the Docker images,
 on every push to `main` and every pull request. Actions are pinned to a commit SHA.
+`.github/workflows/docker.yml` publishes the images on GHCR (`ghcr.io/eoto88/bookshelf-api` and
+`-frontend`, `linux/amd64`: the server is x86-64-v1, so no base image needing v2). `compose.yaml`
+pulls them; `compose.build.yaml` builds them locally instead.
 
 Never start the MCP server with `npm run …` in a client config: npm prints a banner on stdout,
 which corrupts the stdio protocol.
