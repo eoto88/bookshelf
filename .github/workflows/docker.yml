@@ -1,0 +1,85 @@
+name: Docker images
+
+# Builds the two images and publishes them on GitHub Container Registry, so the server only runs
+# `docker compose pull && docker compose up -d`. Pull requests build without publishing.
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+# Only what publishing needs: read the code, write packages.
+permissions:
+  contents: read
+  packages: write
+
+# A new push cancels the build still running for the same branch or tag.
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    name: ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # One Dockerfile, one target per image.
+        include:
+          - image: api
+            target: api
+            title: Bookshelf API
+          - image: frontend
+            target: frontend
+            title: Bookshelf frontend
+    env:
+      PUBLISH: ${{ github.event_name != 'pull_request' }}
+    steps:
+      # Actions are pinned to a commit: a moved tag can't change what runs here.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GHCR
+        if: env.PUBLISH == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tags and labels
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/eoto88/bookshelf-${{ matrix.image }}
+          # latest only comes from the default branch, never from a version tag.
+          flavor: latest=false
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha,format=short
+          # The source label links the package to the repository on GitHub.
+          labels: |
+            org.opencontainers.image.source=https://github.com/eoto88/bookshelf
+            org.opencontainers.image.title=${{ matrix.title }}
+
+      - name: Build${{ github.event_name != 'pull_request' && ' and push' || '' }}
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: Dockerfile
+          target: ${{ matrix.target }}
+          # The server is an x86-64-v1 machine; the base images (Alpine) run on it.
+          platforms: linux/amd64
+          push: ${{ env.PUBLISH == 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
