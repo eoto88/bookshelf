@@ -30,4 +30,5 @@ services:
       api:
         condition: service_healthy
     ports:
-      - "${WEB_PORT:-8080}:80"
+      # nginx listens on 8080 inside the container (it runs without root).
+      - "${WEB_PORT:-8080}:8080"
