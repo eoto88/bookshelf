@@ -4,6 +4,8 @@ import { randomBytes } from 'node:crypto';
 export interface Config {
   /** Base address of the bookshelf REST API, the only process that writes the library. */
   apiUrl: string;
+  /** Bearer token for an API protected by OpenID Connect (the API's API_TOKEN). */
+  apiToken?: string;
   /** BOOKSHELF_MCP_READONLY=true: write tools are not even registered. */
   readOnly: boolean;
   /** Key that signs confirmation tokens. Random per process unless given. */
@@ -27,8 +29,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (secret !== undefined && secret.length < 32) {
     throw new Error('BOOKSHELF_MCP_SECRET must be at least 32 characters long');
   }
+  const apiToken = env['BOOKSHELF_API_TOKEN']?.trim() || undefined;
+  if (apiToken !== undefined && parsed.protocol === 'http:' && !['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname)) {
+    // The token opens the whole library: it must not cross a network in clear text.
+    throw new Error(`BOOKSHELF_API_TOKEN is only sent over https (or to localhost), not to ${apiUrl}`);
+  }
   return {
     apiUrl: apiUrl.replace(/\/+$/, ''),
+    apiToken,
     readOnly: parseBoolean(env['BOOKSHELF_MCP_READONLY'], 'BOOKSHELF_MCP_READONLY'),
     secret: secret ? Buffer.from(secret, 'utf8') : randomBytes(32),
     confirmationTtlMs: 5 * 60 * 1000,

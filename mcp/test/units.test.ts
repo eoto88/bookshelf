@@ -33,6 +33,13 @@ describe('config', () => {
     assert.throws(() => loadConfig({ BOOKSHELF_MCP_SECRET: 'court' }), /at least 32/);
     assert.equal(loadConfig({ BOOKSHELF_API_URL: 'http://nas:3000/' }).apiUrl, 'http://nas:3000');
   });
+
+  it('only sends the API token over https or to this machine', () => {
+    assert.equal(loadConfig({ BOOKSHELF_API_TOKEN: 'abc' }).apiToken, 'abc');
+    assert.equal(loadConfig({ BOOKSHELF_API_URL: 'https://books.example.com', BOOKSHELF_API_TOKEN: 'abc' }).apiToken, 'abc');
+    assert.throws(() => loadConfig({ BOOKSHELF_API_URL: 'http://nas:3000', BOOKSHELF_API_TOKEN: 'abc' }), /only sent over https/);
+    assert.equal(loadConfig({}).apiToken, undefined);
+  });
 });
 
 describe('confirmation tokens', () => {
@@ -119,6 +126,19 @@ describe('HttpBackend', () => {
     } finally {
       await api.close();
     }
+  });
+
+  it('sends the API token and explains a refusal', async () => {
+    const seen: (string | null)[] = [];
+    const fake = (async (_: string, init: RequestInit) => {
+      const auth = new Headers(init.headers).get('authorization');
+      seen.push(auth);
+      return auth === 'Bearer right' ? Response.json([]) : Response.json({ code: 'unauthenticated' }, { status: 401 });
+    }) as typeof fetch;
+    assert.deepEqual(await new HttpBackend('http://api', { fetch: fake, token: 'right' }).list(), []);
+    await assert.rejects(new HttpBackend('http://api', { fetch: fake, token: 'wrong' }).list(), /refused the API token.*BOOKSHELF_API_TOKEN/);
+    await assert.rejects(new HttpBackend('http://api', { fetch: fake }).list(), /requires sign-in.*BOOKSHELF_API_TOKEN/);
+    assert.deepEqual(seen, ['Bearer right', 'Bearer wrong', null]);
   });
 
   it('passes on the API error message', async () => {

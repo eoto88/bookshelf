@@ -29,9 +29,11 @@ export class HttpBackend implements LibraryBackend {
   private readonly baseUrl: string;
   private readonly fetch: typeof fetch;
   private readonly timeoutMs: number;
+  private readonly token?: string;
 
-  constructor(baseUrl: string, options: { fetch?: typeof fetch; timeoutMs?: number } = {}) {
+  constructor(baseUrl: string, options: { fetch?: typeof fetch; timeoutMs?: number; token?: string } = {}) {
     this.baseUrl = baseUrl;
+    this.token = options.token;
     this.fetch = options.fetch ?? fetch;
     this.timeoutMs = options.timeoutMs ?? 10_000;
   }
@@ -64,7 +66,11 @@ export class HttpBackend implements LibraryBackend {
     try {
       res = await this.fetch(this.baseUrl + path, {
         method,
-        headers: { ...headers, ...(body !== undefined && { 'Content-Type': 'application/json' }) },
+        headers: {
+          ...headers,
+          ...(this.token && { Authorization: `Bearer ${this.token}` }),
+          ...(body !== undefined && { 'Content-Type': 'application/json' }),
+        },
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: AbortSignal.timeout(this.timeoutMs),
       });
@@ -75,6 +81,13 @@ export class HttpBackend implements LibraryBackend {
       );
     }
     if (res.status === 404) throw new NotFound();
+    if (res.status === 401) {
+      throw new BackendError(
+        this.token
+          ? 'The bookshelf API refused the API token. Ask the user to check that BOOKSHELF_API_TOKEN matches API_TOKEN on the server.'
+          : 'The bookshelf API requires sign-in. Ask the user to set BOOKSHELF_API_TOKEN in the MCP server configuration to the API_TOKEN of the server.',
+      );
+    }
     if (!res.ok) {
       const body = (await res.json().catch(() => ({}))) as { error?: unknown; code?: unknown };
       if (body.code === 'versionConflict') {

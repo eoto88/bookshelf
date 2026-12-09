@@ -20,7 +20,7 @@ try {
 }
 
 const server = createServer({
-  backend: new HttpBackend(config.apiUrl),
+  backend: new HttpBackend(config.apiUrl, { token: config.apiToken }),
   policy: { canWrite: !config.readOnly },
   secret: config.secret,
   confirmationTtlMs: config.confirmationTtlMs,
