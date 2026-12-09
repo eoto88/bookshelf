@@ -25,6 +25,8 @@ import { BookStore } from './services/book-store';
 import { BookActions } from './services/book-actions';
 import { BookBrowser } from './services/book-browser';
 import { ShelfView } from './components/shelf-view';
+import { SignedOut } from './components/signed-out';
+import { Auth } from './services/auth';
 import { READING_ICONS, ReadingBadge } from './components/reading-badge';
 import { ViewerNav } from './viewer/viewer-nav';
 import { I18n } from './i18n/i18n';
@@ -34,7 +36,7 @@ import { I18n } from './i18n/i18n';
   imports: [
     DatePipe, FormsModule, RouterOutlet, MatToolbarModule, MatTableModule, MatSortModule, MatPaginatorModule,
     MatFormFieldModule, MatInputModule, MatButtonModule, MatButtonToggleModule, MatIconModule,
-    MatMenuModule, MatTooltipModule, MatChipsModule, MatSelectModule, ShelfView, ReadingBadge,
+    MatMenuModule, MatTooltipModule, MatChipsModule, MatSelectModule, ShelfView, ReadingBadge, SignedOut,
   ],
   templateUrl: './app.html',
   styleUrl: './app.scss',
@@ -44,6 +46,7 @@ export class App {
   protected readonly browser = inject(BookBrowser);
   protected readonly actions = inject(BookActions);
   protected readonly nav = inject(ViewerNav);
+  protected readonly auth = inject(Auth);
   private readonly snack = inject(MatSnackBar);
   protected readonly i18n = inject(I18n);
   protected readonly t = this.i18n.t;

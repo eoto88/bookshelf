@@ -5,7 +5,9 @@ import { collator } from '../collation';
 import { I18n } from '../i18n/i18n';
 
 /** Local copy of the shelf, shown instantly at start-up and when the server can't be reached. */
-const STORAGE_KEY = 'bookshelf.books.v1';
+/** Books kept in the browser for offline use; forgotten when the user signs out. */
+export const BOOK_CACHE_KEY = 'bookshelf.books.v1';
+const STORAGE_KEY = BOOK_CACHE_KEY;
 /** Set once the books kept in this browser have been sent to the server. */
 const MIGRATED_KEY = 'bookshelf.migratedToServer';
 

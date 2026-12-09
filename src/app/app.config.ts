@@ -1,6 +1,6 @@
 import { ApplicationConfig, LOCALE_ID, inject, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { registerLocaleData } from '@angular/common';
-import { provideHttpClient, withFetch } from '@angular/common/http';
+import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { routes } from './app.routes';
 import localeFr from '@angular/common/locales/fr';
@@ -10,13 +10,14 @@ import { MatPaginatorIntl } from '@angular/material/paginator';
 import { MatDatepickerIntl } from '@angular/material/datepicker';
 import { APP_LANG, localeOf } from './i18n/i18n';
 import { LocalizedDatepickerIntl, LocalizedPaginatorIntl } from './i18n/material-intl';
+import { authInterceptor } from './services/auth';
 
 registerLocaleData(localeFr);
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    provideHttpClient(withFetch()),
+    provideHttpClient(withFetch(), withInterceptors([authInterceptor])),
     provideRouter(routes, withComponentInputBinding()),
     { provide: LOCALE_ID, useFactory: () => localeOf(inject(APP_LANG)) },
     { provide: MAT_DATE_LOCALE, useFactory: () => localeOf(inject(APP_LANG)) },

@@ -1,6 +1,7 @@
 /** Every piece of text shown by the app, in French (the reference) and English. */
 import type { ApiErrorMessages } from '../models/api-error';
 import type { ReadingDateProblem, StatusChoice } from '../models/book';
+import type { SignedOutReason } from '../services/auth';
 
 /** French: 0 and 1 are singular. */
 const frPlural = (n: number, one: string, many: string) => (n > 1 ? many : one);
@@ -19,6 +20,14 @@ export const fr = {
   importJson: 'Importer (JSON)',
   hqCovers: (n: number) => `Couvertures en haute qualité (${n})`,
   otherLanguage: 'English',
+  signIn: 'Se connecter',
+  signOut: 'Se déconnecter',
+  signedOut: {
+    signedOut: 'Vous êtes déconnecté.',
+    denied: 'Votre compte n’a pas accès à cette bibliothèque.',
+    failed: 'La connexion a échoué. Réessayez.',
+    unavailable: 'Le serveur de connexion est injoignable. Réessayez dans un moment.',
+  } as Record<SignedOutReason, string>,
   exportFileName: 'bibliotheque',
 
   // Stats and filters
@@ -218,6 +227,14 @@ export const en: Messages = {
   importJson: 'Import (JSON)',
   hqCovers: (n) => `High-quality covers (${n})`,
   otherLanguage: 'Français',
+  signIn: 'Sign in',
+  signOut: 'Sign out',
+  signedOut: {
+    signedOut: 'You are signed out.',
+    denied: 'Your account has no access to this library.',
+    failed: 'Signing in failed. Please try again.',
+    unavailable: 'The sign-in server cannot be reached. Please try again in a moment.',
+  },
   exportFileName: 'library',
 
   stats: 'Statistics',
