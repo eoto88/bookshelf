@@ -1,8 +1,10 @@
+# Production: images built by GitHub Actions (.github/workflows/docker.yml) and published on GHCR.
+# Update with `docker compose pull && docker compose up -d`. BOOKSHELF_TAG (in .env) pins a
+# version, e.g. 1.2.0 or sha-35add07; latest by default.
+# To build the images here instead: docker compose -f compose.yaml -f compose.build.yaml up -d --build
 services:
   api:
-    build:
-      context: .
-      target: api
+    image: ghcr.io/eoto88/bookshelf-api:${BOOKSHELF_TAG:-latest}
     restart: unless-stopped
     # Runs as your user so data/books.json stays yours on the host (values come from .env).
     user: "${DATA_UID:-1000}:${DATA_GID:-1000}"
@@ -22,9 +24,7 @@ services:
       - ./data:/app/data
 
   frontend:
-    build:
-      context: .
-      target: frontend
+    image: ghcr.io/eoto88/bookshelf-frontend:${BOOKSHELF_TAG:-latest}
     restart: unless-stopped
     depends_on:
       api:
