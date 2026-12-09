@@ -34,6 +34,10 @@ which corrupts the stdio protocol.
   which rebuilds each book field by field. A new `Book` field must be added there too, or the
   API drops it. `version` is owned by `BookDb` (+1 per save); clients send it back in
   `If-Match` and get a 409 `versionConflict` if the book changed meanwhile.
+- `server/auth.ts`: optional OpenID Connect sign-in (Authelia), on when `OIDC_ISSUER` is set.
+  Every `/api` route except `/api/health` and `/api/auth/*` then needs the encrypted session
+  cookie or `Authorization: Bearer <API_TOKEN>` (what the MCP server sends, from
+  `BOOKSHELF_API_TOKEN`). The app checks the session in `src/main.ts` before bootstrapping.
 - `mcp/src/`: `server.ts` builds the server (transport-independent), `stdio.ts` is the entry
   point, `tools/read.ts` and `tools/write.ts` the tools, `library.ts` the pure query, stats and
   recommendation logic, `confirm.ts` the HMAC confirmation tokens, `audit.ts` the call log.

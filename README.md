@@ -30,6 +30,7 @@ A self-hosted web app to catalogue a home library and keep track of the books le
 - **Covers**: chosen covers are downloaded and stored on the server. Books without one get a generated cover.
 - **Search and filters**: search titles, authors, genres and friends' names, and filter by status (available, lent, overdue).
 - **Backup**: export and import the whole collection as JSON. Duplicates are skipped on import.
+- **Sign-in** (optional) with OpenID Connect, for example through [Authelia](#sign-in-with-authelia-openid-connect), with access limited to some groups.
 - **Claude integration**: an [MCP server](#mcp-server-claude-integration) lets Claude search the library, give reading statistics and recommendations, and update reading status, ratings and notes, with a preview to approve before each change.
 - **English and French**: follows the browser's language and can be switched from the menu. Dates, plurals and even the direction of the titles on the spines follow the language.
 - **Responsive**, with light and dark themes in a wood-and-brass look built on Angular Material.
@@ -41,7 +42,7 @@ A self-hosted web app to catalogue a home library and keep track of the books le
 | Frontend | Angular 22 standalone components, signals, Angular Material, router with component input binding, View Transitions API |
 | Backend | Node.js HTTP API written in TypeScript and run directly by Node (type stripping), with **no runtime dependencies** |
 | Storage | A single JSON file. Writes are queued and atomic (temp file + rename), and the previous version is kept as `.bak` |
-| Security | Cover downloads go through a host allow-list (including after redirects), with content-type and 5 MB size checks. The Google Books API key stays on the server behind a proxy endpoint |
+| Security | Optional OpenID Connect sign-in done by the API itself (authorization code + PKCE, ID token checked against the provider's keys, encrypted HttpOnly cookie: no token in the browser). Cover downloads go through a host allow-list (including after redirects), with content-type and 5 MB size checks. The Google Books API key stays on the server behind a proxy endpoint |
 | Deployment | Multi-stage Docker build: nginx serves the app and proxies `/api`. The API container runs as a non-root user with a health check |
 | AI integration | MCP server on the official TypeScript SDK: Zod-validated tools with annotations, two-step writes signed with HMAC, read-only mode, redacted audit log |
 | Tests | Vitest for the frontend, `node:test` for the API and the MCP server (including an end-to-end stdio test), with external services mocked |
@@ -56,6 +57,52 @@ docker compose up -d --build
 ```
 
 Open `http://localhost:8080`. Data is stored on the host in `./data/books.json`.
+
+### Sign-in with Authelia (OpenID Connect)
+
+Without configuration, the API is open to anyone who can reach it: fine on a trusted home network, not on the internet. Setting `OIDC_ISSUER` turns sign-in on. The API does the whole OpenID Connect exchange (authorization code with PKCE) as a confidential client, checks the ID token (signature against the provider's published keys, issuer, audience, expiry, nonce), reads the profile from userinfo, and keeps the session in an encrypted, `HttpOnly`, `SameSite=Lax` cookie. The browser never holds a token, and nothing is stored on the server, so a restart doesn't sign anyone out. Every `/api` route then needs a session, except `/api/health`.
+
+**1. Declare the client in Authelia** (`configuration.yml`, Authelia 4.39 or later). Generate the secret and its hash with `docker run --rm authelia/authelia:latest authelia crypto hash generate pbkdf2 --variant sha512 --random --random.length 72 --random.charset rfc3986`: the *Random Password* goes into `OIDC_CLIENT_SECRET`, the *Digest* into Authelia.
+
+```yaml
+identity_providers:
+  oidc:
+    clients:
+      - client_id: 'bookshelf'
+        client_name: 'Bookshelf'
+        client_secret: '$pbkdf2-sha512$310000$…'   # the Digest
+        public: false
+        authorization_policy: 'two_factor'
+        require_pkce: true
+        pkce_challenge_method: 'S256'
+        redirect_uris:
+          - 'https://books.example.com/api/auth/callback'
+        scopes: ['openid', 'profile', 'email', 'groups']
+        response_types: ['code']
+        grant_types: ['authorization_code']
+        token_endpoint_auth_method: 'client_secret_basic'
+        userinfo_signed_response_alg: 'none'
+```
+
+**2. Configure the API** in `.env` (read by `docker compose` and by `npm run api`):
+
+| Variable | Role |
+| --- | --- |
+| `OIDC_ISSUER` | Authelia's address, e.g. `https://auth.example.com`. Empty: sign-in is off |
+| `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` | The client declared above |
+| `PUBLIC_URL` | The app's address as the browser sees it, e.g. `https://books.example.com`. The redirect URI is `PUBLIC_URL/api/auth/callback`. https is required, except for `localhost` |
+| `SESSION_SECRET` | Encrypts the session cookie, 32 characters or more (`openssl rand -base64 48`). Changing it signs everyone out |
+| `SESSION_MAX_AGE_DAYS` | Session length, 7 days by default |
+| `OIDC_ALLOWED_GROUPS` | Optional. Comma-separated Authelia groups allowed in (e.g. `family`); everyone else is refused |
+| `OIDC_LOGOUT_URL` | Optional. Where to go after signing out, e.g. `https://auth.example.com/logout?rd=https://books.example.com/?signedOut=1` to close the Authelia session too. Otherwise only the app's session is closed |
+| `OIDC_SCOPES` | `openid profile email groups` by default |
+| `API_TOKEN` | Optional. Token for the [MCP server](#setup), which can't sign in through a browser (`openssl rand -base64 48`) |
+
+The API checks this configuration at start-up and stops with a clear message if something is missing. It contacts Authelia at the first sign-in, so the container must be able to resolve and reach `OIDC_ISSUER`.
+
+**3. Put the app behind HTTPS** (your reverse proxy in front of the `frontend` container). Cookies are then `__Host-` prefixed and `Secure`.
+
+When nobody is signed in, the app sends the browser to Authelia and comes back to the same page. A refused or failed sign-in, or a sign-out, shows a screen with a **Sign in** button instead of looping. Signing out also clears the books cached in the browser. For local development, add `http://localhost:4200/api/auth/callback` to the client's `redirect_uris` and set `PUBLIC_URL=http://localhost:4200`.
 
 ### Local development
 
@@ -165,6 +212,7 @@ On Windows, escape the backslashes: `"command": "C:\\Program Files\\nodejs\\node
 | --- | --- | --- |
 | `BOOKSHELF_API_URL` | `http://localhost:3000` | Address of the bookshelf API. With Docker, the nginx address works too (`http://localhost:8080`) |
 | `BOOKSHELF_MCP_READONLY` | `false` | `true` removes the three write tools |
+| `BOOKSHELF_API_TOKEN` | none | The API's `API_TOKEN`, when [sign-in](#sign-in-with-authelia-openid-connect) is on. Only sent over https or to localhost |
 | `BOOKSHELF_MCP_SECRET` | random at each start | Key that signs confirmation tokens (32 characters or more). Only useful to keep tokens valid across restarts |
 
 ### Security choices
@@ -178,7 +226,7 @@ The full threat model, with what each protection covers and what remains possibl
 - **Strict input.** Every tool has a Zod schema that rejects unknown arguments (a typo like `titel` is an error, not a filter silently ignored) and explains what is expected (`rating must be at most 5`, `finishedOn must be a date written YYYY-MM-DD`). Dates are checked: no finish before start, nothing in the future.
 - **Context budget.** Lists return short summaries (id, title, author, genre, year, status, rating, lent), 20 per page by default and 50 at most. Long notes are cut at 2,000 characters, and no answer can go over 24,000 characters.
 - **Less personal data.** Answers leave out the borrower's contact details. The audit log (one JSON line per call on stderr: tool, arguments, outcome, duration, size) replaces notes, comments, friends' names and tokens by their length. It runs at the transport level, so calls rejected by validation are logged too.
-- **Ready for remote use, not exposed yet.** The server runs over stdio only: it is started by your own client, as you. `createServer()` doesn't depend on the transport, and permissions come from a `Policy` object. A Streamable HTTP transport would add OAuth and build that `Policy` from the token's scopes (`books:read`, `books:write`), without changing the tools. Note that the bookshelf API itself has no authentication: keep it on a trusted network.
+- **Ready for remote use, not exposed yet.** The server runs over stdio only: it is started by your own client, as you. `createServer()` doesn't depend on the transport, and permissions come from a `Policy` object. A Streamable HTTP transport would add OAuth and build that `Policy` from the token's scopes (`books:read`, `books:write`), without changing the tools. The bookshelf API is open unless [sign-in](#sign-in-with-authelia-openid-connect) is on; the MCP server then authenticates with `BOOKSHELF_API_TOKEN`.
 
 ### Tests
 
@@ -203,6 +251,7 @@ Unit tests cover each tool against the real API on a free port, including unknow
 - **Recherche en ligne** sur Open Library et Google Books (titre, auteur ou ISBN).
 - **Couvertures** téléchargées sur le serveur, ou générées quand il n'y en a pas.
 - **Sauvegarde** : export et import JSON. Les doublons sont ignorés à l'import.
+- **Connexion** (facultative) par OpenID Connect, par exemple avec Authelia, avec accès limité à certains groupes.
 - **Français et anglais** : la langue du navigateur est choisie par défaut et se change dans le menu.
 - **Intégration avec Claude** : un serveur MCP permet à Claude de chercher dans la bibliothèque, de donner des statistiques et des suggestions de lecture, et de modifier statut, note et commentaires après confirmation. Voir [MCP server](#mcp-server-claude-integration) (en anglais).
 - Interface adaptée au téléphone, avec thème clair et sombre.
@@ -217,7 +266,7 @@ Unit tests cover each tool against the real API on a free port, including unknow
 | `npm run build && npm run serveur` | Version finale : l'API sert aussi l'application compilée, tout passe par le port 3000 |
 | `npm test` / `npm run test:api` / `npm run test:mcp` | Lance les tests du frontend, de l'API ou du serveur MCP |
 
-Variables d'environnement : `PORT` (3000), `HOST` (0.0.0.0), `DATA_FILE` (data/books.json) et `GOOGLE_BOOKS_API_KEY`. Le serveur les lit aussi dans `.env`.
+Variables d'environnement : `PORT` (3000), `HOST` (0.0.0.0), `DATA_FILE` (data/books.json), `GOOGLE_BOOKS_API_KEY` et celles de la [connexion](#connexion-avec-authelia-openid-connect). Le serveur les lit aussi dans `.env`.
 
 ### Docker
 
@@ -227,7 +276,17 @@ docker compose up -d --build
 
 - nginx sert l'application sur `http://localhost:8080` et relaie `/api` vers le conteneur de l'API.
 - Les données restent sur la machine hôte, dans `./data/books.json`.
-- Le fichier `.env` contient le port (`WEB_PORT`), l'utilisateur propriétaire des données (`DATA_UID` / `DATA_GID`, à obtenir avec `id -u` / `id -g`) et la clé Google Books (`GOOGLE_BOOKS_API_KEY`).
+- Le fichier `.env` contient le port (`WEB_PORT`), l'utilisateur propriétaire des données (`DATA_UID` / `DATA_GID`, à obtenir avec `id -u` / `id -g`), la clé Google Books (`GOOGLE_BOOKS_API_KEY`) et la configuration de connexion.
+
+### Connexion avec Authelia (OpenID Connect)
+
+Sans configuration, l'API est ouverte à quiconque peut la joindre : à réserver au réseau de la maison. Renseigner `OIDC_ISSUER` active la connexion. L'API fait elle-même l'échange OpenID Connect (code d'autorisation avec PKCE), vérifie le jeton d'identité (signature, émetteur, audience, expiration, nonce) et garde la session dans un cookie chiffré `HttpOnly` : le navigateur ne voit aucun jeton. Toutes les routes `/api` exigent alors une session, sauf `/api/health`.
+
+1. Déclarer le client dans Authelia (exemple et commande pour générer le secret dans [la section anglaise](#sign-in-with-authelia-openid-connect)), avec l'adresse de retour `https://livres.example.com/api/auth/callback`.
+2. Dans `.env` : `OIDC_ISSUER` (adresse d'Authelia), `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `PUBLIC_URL` (adresse de l'application vue par le navigateur, en https sauf `localhost`) et `SESSION_SECRET` (32 caractères ou plus, `openssl rand -base64 48`). Facultatifs : `OIDC_ALLOWED_GROUPS` (groupes autorisés, séparés par des virgules), `OIDC_LOGOUT_URL` (page de déconnexion d'Authelia), `SESSION_MAX_AGE_DAYS` (7 par défaut) et `API_TOKEN` (jeton pour le serveur MCP, qui le reçoit dans `BOOKSHELF_API_TOKEN`).
+3. Servir l'application en HTTPS derrière votre proxy inverse.
+
+Sans session, l'application envoie vers Authelia puis revient à la même page. Après un refus, un échec ou une déconnexion, elle affiche un bouton **Se connecter** au lieu de boucler. La déconnexion efface aussi les livres gardés dans le navigateur.
 
 ### Clé Google Books (facultative)
 
@@ -250,6 +309,11 @@ La clé reste sur le serveur : le navigateur passe par `/api/lookup/google`.
 | `PUT /api/books/:id/cover` | Avec `{ "url": "…" }` : télécharge la couverture et la garde dans `data/covers/` |
 | `GET /api/covers/:fichier` | Sert une couverture enregistrée |
 | `GET /api/lookup/google` | Relais vers Google Books, avec la clé du serveur |
+| `GET /api/health` | État de l'API, toujours public (contrôle de santé Docker) |
+| `GET /api/auth/login` · `/api/auth/callback` | Connexion OpenID Connect (redirections vers Authelia et retour) |
+| `GET /api/auth/me` · `POST /api/auth/logout` | Utilisateur connecté (`401` sinon) · déconnexion |
+
+Quand la connexion est active, les autres routes répondent `401` sans session, ou sans `Authorization: Bearer <API_TOKEN>`.
 
 Les couvertures ne sont téléchargées que depuis Open Library (et archive.org) et Google Books. Seuls les formats JPEG, PNG et WebP sont acceptés, jusqu'à 5 Mo.
 

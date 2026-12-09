@@ -39,7 +39,8 @@ Trust boundaries:
    manipulated, or over-eager. The server must not trust it to have asked the owner.
 3. **MCP client → owner.** Only the client can show something to the owner and get a real
    approval. The server can make that step unavoidable, not perform it.
-4. **Network → REST API.** The API has no authentication (see residual risks).
+4. **Network → REST API.** Open by default; with `OIDC_ISSUER` set, every route except
+   `/api/health` needs an OpenID Connect session (the app) or the API token (the MCP server).
 
 ## Threats and mitigations
 
@@ -55,6 +56,7 @@ Trust boundaries:
 | T8 | **Personal data in logs** | The audit log keeps the shape of each call but replaces notes, comments, friends' names and tokens by their length | `units.test.ts` (*redact*), `write-tools.test.ts` (*logs every call*) |
 | T9 | **Two writers overwrite each other** | The MCP server never opens `books.json`: the REST API is the only writer. A confirmation is refused if the book changed since its preview. Every book has a version, and each save sends the version it is based on (`If-Match`): the API refuses (409) a save made from an outdated copy, whether it comes from the MCP server or from the app on another device | `write-tools.test.ts`, `units.test.ts` (*never overwrites*), `server/api.test.ts`, `book-store.spec.ts` |
 | T10 | **Internal details leak to the model** (stack traces, paths) | Unexpected errors return a generic message; details go to the local log only | `units.test.ts` |
+| T11 | **Someone on the network bypasses the MCP server** and reads or changes the library through the API | Optional OpenID Connect sign-in (Authelia): authorization code + PKCE, ID token signature, issuer, audience, expiry and nonce checked, optional group allow-list. Sessions are AES-GCM encrypted `HttpOnly` / `SameSite=Lax` / `__Host-` cookies; the browser never holds a token. The MCP server sends `BOOKSHELF_API_TOKEN` as a bearer token, compared in constant time, and refuses to send it over plain http to another machine. A wrong bearer token is never rescued by a cookie. After sign-in, only a path of the site is accepted as destination (no open redirect) | `server/auth.test.ts`, `units.test.ts` (*API token*) |
 
 ## Residual risks
 
@@ -71,9 +73,13 @@ These are known and accepted for local use; each has a possible next step.
   world, injected text could ask the model to read a note here and send it there. This server
   limits what it returns (no contacts, bounded text) but can't control other servers. Use
   read-only mode, or a separate client profile, when mixing with untrusted tools.
-- **The REST API is unauthenticated.** Anyone who can reach it on the network can read and
-  change the library without going through the MCP server. Keep it on a trusted network.
-  *Next step:* an API token, required by the app and the MCP server.
+- **The REST API is open unless sign-in is configured.** Without `OIDC_ISSUER`, anyone who can
+  reach it can read and change the library without going through the MCP server: keep it on a
+  trusted network, or turn sign-in on.
+- **The API token is all-or-nothing.** It gives the MCP server full read and write access to the
+  API; read-only mode is enforced by the MCP server, not by the token. Sessions can't be revoked
+  one by one before they expire (`SESSION_MAX_AGE_DAYS`): changing `SESSION_SECRET` ends them all.
+  *Next step:* tokens with scopes (`books:read`, `books:write`) checked by the API.
 
 ## Out of scope
 
