@@ -1,0 +1,15 @@
+# Builds the images from the sources instead of pulling them from GHCR:
+#   docker compose -f compose.yaml -f compose.build.yaml up -d --build
+# The images keep their GHCR names, so a later `docker compose pull` replaces them.
+services:
+  api:
+    build:
+      context: .
+      target: api
+    pull_policy: build
+
+  frontend:
+    build:
+      context: .
+      target: frontend
+    pull_policy: build

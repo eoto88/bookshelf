@@ -28,6 +28,11 @@ RUN npx ng build
 
 # ── Frontend: nginx serves the app and forwards /api to the API container ──
 FROM nginx:1.29-alpine AS frontend
+# Runs as the image's unprivileged "nginx" user: no "user" directive, the pid file in /tmp,
+# temporary files in a directory it owns, and a port above 1024 (see docker/nginx.conf).
+RUN sed -i -e '/^user /d' -e 's,^pid .*,pid /tmp/nginx.pid;,' /etc/nginx/nginx.conf \
+ && chown -R nginx:nginx /var/cache/nginx
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist/bookshelf/browser /usr/share/nginx/html
-EXPOSE 80
+USER nginx
+EXPOSE 8080
