@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Bookshelf">
+  <defs>
+    <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5a3519"/>
+      <stop offset="0.55" stop-color="#3d2311"/>
+      <stop offset="1" stop-color="#2e1a0d"/>
+    </linearGradient>
+    <linearGradient id="brass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e7c983"/>
+      <stop offset="0.5" stop-color="#b48a3c"/>
+      <stop offset="1" stop-color="#8a6524"/>
+    </linearGradient>
+    <linearGradient id="leather" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.18"/>
+      <stop offset="0.35" stop-color="#fff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.3"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="2" y="2" width="60" height="60" rx="13" fill="url(#wood)" stroke="#b48a3c" stroke-width="2.5"/>
+
+  <g transform="translate(-1.5 0)">
+    <!-- Red volume -->
+    <rect x="14" y="17" width="10" height="31" rx="1.5" fill="#7b1e1e"/>
+    <rect x="14" y="17" width="10" height="31" rx="1.5" fill="url(#leather)"/>
+    <rect x="14" y="21" width="10" height="2" fill="#e7c983"/>
+    <rect x="14" y="42" width="10" height="2" fill="#e7c983"/>
+
+    <!-- Green volume -->
+    <rect x="25" y="12" width="11" height="36" rx="1.5" fill="#1f4d3a"/>
+    <rect x="25" y="12" width="11" height="36" rx="1.5" fill="url(#leather)"/>
+    <rect x="25" y="16" width="11" height="2" fill="#e7c983"/>
+    <rect x="28" y="24" width="5" height="9" rx="0.8" fill="#e7c983"/>
+    <rect x="25" y="42" width="11" height="2" fill="#e7c983"/>
+
+    <!-- Blue volume, leaning on the green one -->
+    <g transform="rotate(-15 44 48)">
+      <rect x="44" y="18" width="9" height="30" rx="1.5" fill="#1e3557"/>
+      <rect x="44" y="18" width="9" height="30" rx="1.5" fill="url(#leather)"/>
+      <rect x="44" y="22" width="9" height="2" fill="#e7c983"/>
+      <rect x="44" y="42" width="9" height="2" fill="#e7c983"/>
+    </g>
+
+    <!-- Brass shelf -->
+    <rect x="10.5" y="47.5" width="46" height="5" rx="1.2" fill="url(#brass)"/>
+  </g>
+</svg>
