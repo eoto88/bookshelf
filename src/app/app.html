@@ -2,7 +2,7 @@
   <app-signed-out />
 } @else {
   <mat-toolbar class="toolbar">
-    <mat-icon>auto_stories</mat-icon>
+    <img class="logo" src="logo.svg" alt="" width="40" height="40" />
     <span class="brand">{{ t.appTitle }}</span>
     <span class="spacer"></span>
     @if (store.syncError(); as error) {
